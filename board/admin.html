@@ -53,15 +53,6 @@
   }
   .approve.on { background: var(--green); color: #fff; }
   .muted { color: var(--muted); font-size: 14px; }
-  /* 1行目: 名前 / 2行目: 種類・金額・使う・並び替え */
-  .edit-row {
-    display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center;
-    padding: 10px 0; border-bottom: 1px dashed var(--line);
-  }
-  .edit-row .name { flex: 1 1 100%; min-width: 0; }
-  .edit-row input[type=number] { width: 56px; color: var(--text); }
-  .edit-row select { border: 2px solid var(--line); border-radius: 10px; padding: 5px 6px; background: var(--card); }
-  .edit-row .moves { margin-left: auto; display: flex; gap: 4px; }
   .task .cnt { display: inline-flex; align-items: center; gap: 6px; }
   .task .cnt b { min-width: 22px; text-align: center; }
   /* 設定の タブの 中では スクロールバーを ボードの 設定と おなじ オレンジに（端末の ものは 細くて 夜は 見えない） */
@@ -105,8 +96,8 @@
   .t-group summary { cursor: pointer; }
   .t-row { border-bottom: 1px dashed var(--line); }
   .t-row.off { opacity: .5; }
-  .t-sum { display: flex; align-items: center; gap: 8px; padding: 10px 0; cursor: pointer; }
-  .t-sum .t-name { flex: 1; min-width: 0; }
+  .t-sum { display: flex; align-items: center; gap: 2px 8px; flex-wrap: wrap; padding: 10px 0; cursor: pointer; }
+  .t-sum .t-name { flex: 1 1 auto; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
   .t-sum .t-name small { display: block; color: var(--muted); font-size: 12px; }
   .t-imp { display: inline-block; padding: 0 7px; border-radius: 999px; background: #ff8a3d; color: #fff; font-size: 12px; font-weight: bold; vertical-align: 2px; }
   .task-note { margin: 6px 0 0; font-size: 13px; }

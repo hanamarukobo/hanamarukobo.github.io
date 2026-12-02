@@ -98,7 +98,7 @@
 
   // ほしいもの「かえた！」の たしかめ（ほしいものの 窓の 上に 出す）
   function openAsk(x) {
-    var k = kidOf(KV.kid());
+    var k = kidOf(KV.kid()) || {};
     $("wl-ask").style.setProperty("--kid", (window.KID_PALETTE[k.color] || window.KID_PALETTE.purple).main);
     $("wl-ask-q").innerHTML = W("wlBoughtQ", { n: esc(x.name) });
     $("wl-ask-note").innerHTML = W("wlBoughtAsk", { x: yen(x.price) });
@@ -128,7 +128,7 @@
   function btn(id, text, cls) { return '<button type="button" class="' + (cls || "") + '" id="' + id + '">' + text + '</button>'; }
   function openPop(p, title, body, btns, adult) {
     pop = p;
-    var k = kidOf(KV.kid());
+    var k = kidOf(KV.kid()) || {};
     $("wl-pop").style.setProperty("--kid", (window.KID_PALETTE[k.color] || window.KID_PALETTE.purple).main);
     $("wl-pop").classList.toggle("adult", !!adult);
     $("wl-pop-title").innerHTML = title;

@@ -55,24 +55,24 @@
         var n = taskCount(t, e), yen = yenOf(t, k.id);
         if (t.kind === "count") {
           return '<div class="task"><span class="cnt">' +
-            '<button class="icon-btn" data-kid="' + k.id + '" data-cnt="' + t.id + '" data-delta="-1">−</button>' +
+            '<button class="icon-btn" data-kid="' + esc(k.id) + '" data-cnt="' + esc(t.id) + '" data-delta="-1">−</button>' +
             '<b>' + n + '</b>' +
-            '<button class="icon-btn" data-kid="' + k.id + '" data-cnt="' + t.id + '" data-delta="1">＋</button></span>' +
+            '<button class="icon-btn" data-kid="' + esc(k.id) + '" data-cnt="' + esc(t.id) + '" data-delta="1">＋</button></span>' +
             esc(t.name) + '<span class="yen">' + u(yen) + '×' + n + '</span></div>';
         }
         if (t.bundle) {
           // 中身を 見て、まだ 毎日は できて いない ものは その場で やることに 戻せる（がんばり項目の「やることに戻す」と おなじ）
           var items = window.BoardApi.bundleItems(state.tasks, k.id, date), open = !!bundleOpen[k.id];
-          return '<div class="task bundle-row"><label><input type="checkbox" data-kid="' + k.id + '" data-task="' + t.id + '"' +
+          return '<div class="task bundle-row"><label><input type="checkbox" data-kid="' + esc(k.id) + '" data-task="' + esc(t.id) + '"' +
             (n ? " checked" : "") + '>' + esc(t.name) + '</label>' +
-            '<button class="b-open" data-b-open="' + k.id + '">' + (open ? "▾ 中身" : "▸ 中身") + ' ' + items.length + '</button>' +
+            '<button class="b-open" data-b-open="' + esc(k.id) + '">' + (open ? "▾ 中身" : "▸ 中身") + ' ' + items.length + '</button>' +
             '<span class="yen">' + u(yen) + '</span>' +
             (open ? '<ul class="b-items">' + items.map(function (m) {
               return '<li>' + esc(m.name) + (window.BoardApi.graduatedNow(m, k.id)
-                ? '<button data-b-back="' + k.id + ":" + m.id + '" data-b-name="' + esc(m.name) + '">やることに戻す</button>' : '') + '</li>';
+                ? '<button data-b-back="' + esc(k.id) + ":" + esc(m.id) + '" data-b-name="' + esc(m.name) + '">やることに戻す</button>' : '') + '</li>';
             }).join("") + '</ul>' : '') + '</div>';
         }
-        return '<label class="task"><input type="checkbox" data-kid="' + k.id + '" data-task="' + t.id + '"' +
+        return '<label class="task"><input type="checkbox" data-kid="' + esc(k.id) + '" data-task="' + esc(t.id) + '"' +
           (n ? " checked" : "") + '>' + esc(t.name) +
           // 「いまから やる」を 押した やること（子どもが 自分から はじめた）
           ((e.starts || []).indexOf(t.id) >= 0 ? ' <small class="self">自分から始めた</small>' : "") +
@@ -86,7 +86,7 @@
         : done + "/" + need.length + "個できた";
       return '<div class="kid"><div class="row spread"><h3>' + esc(k.name) + '</h3><span class="muted">' + info + '</span></div>' +
         tasks +
-        '<button class="approve' + (e.approved ? " on" : "") + '" data-approve="' + k.id + '">' +
+        '<button class="approve' + (e.approved ? " on" : "") + '" data-approve="' + esc(k.id) + '">' +
         (e.approved ? "✓ ママ・パパ みました" : "ママ・パパ みました") + '</button></div>';
     }).join("");
   }
@@ -99,33 +99,38 @@
       document.querySelectorAll('input[data-kid="' + kid + '"]:checked'),
       function (x) { return x.dataset.task; });
     post("/api/parent/day", { date: date, kid: kid, checks: checks, counts: e.counts, approved: e.approved })
-      .then(load).catch(function (err) { toast("保存できませんでした: " + err.message); load(); });
+      .then(load).catch(function (err) { toast(window.Words.adult("saveFail") + ": " + err.message); load(); });
   });
+
+  // 「もう できる」から 1つずつの やることに 戻す（がんばりチェックの 中身と、できるようになったこと の 2か所から）。key は 子の id + ":" + やることの id
+  function toTasks(key) {
+    var q = key.split(":");
+    post("/api/parent/ungraduate", { kid: q[0], taskId: q[1] })
+      .then(function () { toast(window.Words.adult("taskBack")); return load(); })
+      .catch(function (err) { toast(window.Words.adult("saveFail") + ": " + err.message); });
+  }
 
   $("day-kids").addEventListener("click", function (ev) {
     var d = ev.target.dataset || {}, date = $("date").value;
     if (d.bOpen) { bundleOpen[d.bOpen] = !bundleOpen[d.bOpen]; renderDay(); return; }
     if (d.bBack) {
       if (!confirm("「" + d.bName + "」を、今日から1つずつのやることに戻します。できるようになったことの記録は残り、子どもの画面には出なくなります（あとでまたまとめられます）。")) return;
-      var q = d.bBack.split(":");
-      post("/api/parent/ungraduate", { kid: q[0], taskId: q[1] })
-        .then(function () { toast("やることに戻しました"); return load(); })
-        .catch(function (err) { toast("保存できませんでした: " + err.message); });
+      toTasks(d.bBack);
       return;
     }
     if (d.cnt) {
       var ce = entry(date, d.kid), counts = Object.assign({}, ce.counts);
       counts[d.cnt] = Math.max(0, (counts[d.cnt] || 0) + parseInt(d.delta, 10));
       post("/api/parent/day", { date: date, kid: d.kid, checks: ce.checks, counts: counts, approved: ce.approved })
-        .then(load).catch(function (err) { toast("保存できませんでした: " + err.message); load(); });
+        .then(load).catch(function (err) { toast(window.Words.adult("saveFail") + ": " + err.message); load(); });
       return;
     }
     var kid = d.approve;
     if (!kid) return;
     var e = entry(date, kid);
     post("/api/parent/day", { date: date, kid: kid, checks: e.checks, counts: e.counts, approved: !e.approved })
-      .then(function () { toast(e.approved ? "取り消しました" : "みました！"); return load(); })
-      .catch(function (err) { toast("保存できませんでした: " + err.message); });
+      .then(function () { toast(e.approved ? window.Words.adult("unapproved") : "みました！"); return load(); })
+      .catch(function (err) { toast(window.Words.adult("saveFail") + ": " + err.message); });
   });
 
   function shiftDate(n) {
@@ -174,7 +179,7 @@
         return '<div class="g-item"><span class="g-name">' + fmtDate(g.date) + ' ' + esc(g.name) +
           '</span>' +
           '<span class="g-btns">' +
-          (taskById(g.taskId) ? '<button data-g-back="' + k.id + ":" + g.taskId + '">やることに戻す</button>' : '') + '</span></div>';
+          (taskById(g.taskId) ? '<button data-g-back="' + esc(k.id) + ":" + esc(g.taskId) + '">やることに戻す</button>' : '') + '</span></div>';
       }).join("");
       return '<div class="kid"><h3>' + esc(k.name) + '</h3>' + list +
         (done ? '<div class="g-done"><h4>「もう できる」にまとめたこと</h4>' + done + '</div>' : "") + '</div>';
@@ -190,15 +195,12 @@
       var p = d.gGo.split(":");
       post("/api/parent/graduate", { kid: p[0], taskId: p[1] })
         .then(function () { gradOpen = null; toast("「もう できる」にまとめました。おめでとう！"); return load(); })
-        .catch(function (err) { toast("保存できませんでした: " + err.message); });
+        .catch(function (err) { toast(window.Words.adult("saveFail") + ": " + err.message); });
       return;
     }
     if (d.gBack) {
       if (!confirm("やることに戻しますか？ 今日から、また1つずつのやることに出ます（「もう できる」のポイントからは、その分を引きます）。")) return;
-      var q = d.gBack.split(":");
-      post("/api/parent/ungraduate", { kid: q[0], taskId: q[1] })
-        .then(function () { toast("やることに戻しました"); return load(); })
-        .catch(function (err) { toast("保存できませんでした: " + err.message); });
+      toTasks(d.gBack);
       return;
     }
   });
@@ -257,7 +259,7 @@
     if (filterKid && !kids.some(function (k) { return k.id === filterKid; })) filterKid = null;
     $("task-filter").innerHTML = '<button data-filter=""' + (!filterKid ? ' class="on"' : "") + '>みんな</button>' +
       kids.map(function (k) {
-        return '<button data-filter="' + k.id + '"' + (k.id === filterKid ? ' class="on"' : "") + '>' + esc(k.name) + '</button>';
+        return '<button data-filter="' + esc(k.id) + '"' + (k.id === filterKid ? ' class="on"' : "") + '>' + esc(k.name) + '</button>';
       }).join("");
     $("s-slots").checked = slotsOn();
   }
@@ -271,9 +273,9 @@
   });
   $("s-slots").addEventListener("change", function () {
     post("/api/board/settings", { timeSlots: $("s-slots").checked })
-      .then(function () { toast("保存しました"); return window.BoardApi.state(); })
+      .then(function () { toast(window.Words.adult("saved")); return window.BoardApi.state(); })
       .then(function (s) { state.settings = s.settings; renderTaskEdit(); })
-      .catch(function (err) { toast("保存できませんでした: " + err.message); });
+      .catch(function (err) { toast(window.Words.adult("saveFail") + ": " + err.message); });
   });
 
   // 見えている グループごとに ならべる。↑↓ は おなじ グループの となりと いれかえる。
@@ -331,11 +333,23 @@
     return '<button class="' + (on ? "on" : "") + (soft ? " soft" : "") + '" ' + data + (color ? ' style="--chip:' + color + '"' : "") + '>' + label + '</button>';
   }
 
+  // 名前・ひらがな の 欄と、ごぜん/ごご（ふつうの やることと「もう できる」で おなじ）
+  function nameFields(t, i) {
+    return '<span>名前</span><input type="text" maxlength="30" data-i="' + i + '" data-f="name" value="' + esc(t.name) + '">' +
+      '<span>ひらがな</span><input type="text" maxlength="30" data-i="' + i + '" data-f="kana" value="' + esc(t.kana || "") + '" placeholder="小さい子に見せる書き方（なくてもよい）">';
+  }
+  function slotChips(t, i) {
+    return slotsOn() ? '<span>時間帯</span><span class="chips">' +
+      chip("ごぜん", t.slot === "am", 'data-i="' + i + '" data-slot="am"') +
+      chip("ごご", t.slot === "pm", 'data-i="' + i + '" data-slot="pm"') +
+      chip("いつでも", !t.slot, 'data-i="' + i + '" data-slot=""') + '</span>' : "";
+  }
+
   function taskEditor(t, i) {
     if (t.bundle) return bundleEditor(t, i);
     var r = t.repeat, kids = visibleKids(), count = t.kind === "count";
     var who = chip("みんな", !t.kids, 'data-i="' + i + '" data-kids=""') + kids.map(function (k) {
-      return chip(esc(k.name), !t.kids || t.kids.indexOf(k.id) >= 0, 'data-i="' + i + '" data-kids="' + k.id + '"', kidColor(k.id), !t.kids);
+      return chip(esc(k.name), !t.kids || t.kids.indexOf(k.id) >= 0, 'data-i="' + i + '" data-kids="' + esc(k.id) + '"', kidColor(k.id), !t.kids);
     }).join("");
     var when = chip("毎日", r.type === "daily", 'data-i="' + i + '" data-repeat="daily"') +
       chip("曜日", r.type === "weekly", 'data-i="' + i + '" data-repeat="weekly"') +
@@ -359,18 +373,12 @@
     if (t.yenByKid) {
       yen += '<div class="by-kid">' + assigned.map(function (k) {
         var v = t.yenByKid.hasOwnProperty(k.id) ? t.yenByKid[k.id] : t.yen;
-        return '<label>' + esc(k.name) + ' <input type="number" min="0" data-i="' + i + '" data-yenkid="' + k.id + '" value="' + v + '"></label>';
+        return '<label>' + esc(k.name) + ' <input type="number" min="0" data-i="' + i + '" data-yenkid="' + esc(k.id) + '" value="' + v + '"></label>';
       }).join("") + '</div>';
     }
-    return '<div class="t-edit">' +
-      '<span>名前</span><input type="text" maxlength="30" data-i="' + i + '" data-f="name" value="' + esc(t.name) + '">' +
-      '<span>ひらがな</span><input type="text" maxlength="30" data-i="' + i + '" data-f="kana" value="' + esc(t.kana || "") + '" placeholder="小さい子に見せる書き方（なくてもよい）">' +
+    return '<div class="t-edit">' + nameFields(t, i) +
       '<span>だれが</span><span class="chips">' + who + '</span>' +
-      '<span>いつ</span><span class="chips">' + when + '</span>' +
-      (slotsOn() ? '<span>時間帯</span><span class="chips">' +
-        chip("ごぜん", t.slot === "am", 'data-i="' + i + '" data-slot="am"') +
-        chip("ごご", t.slot === "pm", 'data-i="' + i + '" data-slot="pm"') +
-        chip("いつでも", !t.slot, 'data-i="' + i + '" data-slot=""') + '</span>' : "") +
+      '<span>いつ</span><span class="chips">' + when + '</span>' + slotChips(t, i) +
       // だいじ（2026-11-23）: 子どもの 画面で 上の 箱に まとめる。説明は 欄の 上に 1か所（admin.html の task-note）
       '<span>だいじ</span><span><label class="muted"><input type="checkbox" data-i="' + i + '" data-f="important"' + (t.important ? " checked" : "") + '> 子どもの画面で上にまとめる</label></span>' +
       '<span>種類</span><span class="chips">' +
@@ -385,14 +393,8 @@
   // 「もう できる」: その子だけ・毎日・チェック で きまり。かえられるのは 名前・ポイント・ごぜん/ごご・使う だけ
   //   （中身は「できるようになったこと」の 欄で まとめる・やることに戻す）
   function bundleEditor(t, i) {
-    return '<div class="t-edit">' +
-      '<span>名前</span><input type="text" maxlength="30" data-i="' + i + '" data-f="name" value="' + esc(t.name) + '">' +
-      '<span>ひらがな</span><input type="text" maxlength="30" data-i="' + i + '" data-f="kana" value="' + esc(t.kana || "") + '" placeholder="小さい子に見せる書き方（なくてもよい）">' +
-      '<span>中身</span><span class="muted">' + (esc(bundleNames(t)) || "（まだありません）") + '。子どもは開いて「ぜんぶ できた！」を押し、1つと数えます。中身は「できるようになったこと」の欄で変えます。</span>' +
-      (slotsOn() ? '<span>時間帯</span><span class="chips">' +
-        chip("ごぜん", t.slot === "am", 'data-i="' + i + '" data-slot="am"') +
-        chip("ごご", t.slot === "pm", 'data-i="' + i + '" data-slot="pm"') +
-        chip("いつでも", !t.slot, 'data-i="' + i + '" data-slot=""') + '</span>' : "") +
+    return '<div class="t-edit">' + nameFields(t, i) +
+      '<span>中身</span><span class="muted">' + (esc(bundleNames(t)) || "（まだありません）") + '。子どもは開いて「ぜんぶ できた！」を押し、1つと数えます。中身は「できるようになったこと」の欄で変えます。</span>' + slotChips(t, i) +
       '<span>ポイント</span><span><input type="number" min="0" data-i="' + i + '" data-f="yen" value="' + t.yen + '">' +
       ' <span class="muted">（まとめたやることの合計から始まります）</span></span>' +
       '<div class="t-actions"><label class="muted"><input type="checkbox" data-i="' + i + '" data-f="active"' + (t.active ? " checked" : "") + '> 使う</label></div>' +
@@ -496,9 +498,9 @@
 
   function saveTasks(message) {
     return post("/api/parent/tasks", { tasks: editing })
-      .then(function () { toast(message || "保存しました"); return load(); })
+      .then(function () { toast(message || window.Words.adult("saved")); return load(); })
       .then(startEdit)
-      .catch(function (err) { toast("保存できませんでした: " + err.message); });
+      .catch(function (err) { toast(window.Words.adult("saveFail") + ": " + err.message); });
   }
   $("save-tasks").addEventListener("click", function () { saveTasks(); });
 
@@ -510,7 +512,7 @@
   }
   function drawOnceKids() {
     $("once-kids").innerHTML = visibleKids().map(function (k) {
-      return chip(esc(k.name), onceKids.indexOf(k.id) >= 0, 'data-once="' + k.id + '"', kidColor(k.id));
+      return chip(esc(k.name), onceKids.indexOf(k.id) >= 0, 'data-once="' + esc(k.id) + '"', kidColor(k.id));
     }).join("");
   }
   $("once-kids").addEventListener("click", function (ev) {
@@ -551,7 +553,7 @@
   // ---- データの書き出し・読み込み（datafile.js。ボードの 設定の「おうちの人」と おなじ 処理） ----
   $("export").addEventListener("click", function () {
     window.DataFile.save().then(function (msg) { $("export-result").textContent = msg; },
-      function (err) { $("export-result").textContent = "保存できませんでした（" + err.message + "）"; });
+      function (err) { $("export-result").textContent = window.Words.adult("saveFail") + "（" + err.message + "）"; });
   });
 
   $("import").addEventListener("change", function (ev) {

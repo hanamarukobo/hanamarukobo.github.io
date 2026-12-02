@@ -244,7 +244,6 @@ body.night .advice .tile.need { background: #4a2f44; }
 .kid-btn .name { font-size: 30px; font-weight: 700; line-height: 1; }
 .kid-btn .state {
   background: rgba(255, 255, 255, 0.92);
-  color: var(--text);
   border-radius: 999px;
   padding: 3px 12px;
   font-size: 17px;
@@ -376,13 +375,13 @@ body.night .advice .tile.need { background: #4a2f44; }
 
 .kv-cal { padding: 10px 12px; }
 .kv-month { font-size: 20px; font-weight: 700; color: var(--kid); margin-bottom: 4px; }
-.kv-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+/* マスの 高さは 空いて いる ぶんに 合わせる（32〜46）。6週の 月や「みました」まちの 1行が ふえても、下の もくひょうの はこが 切れない（2026-11-27） */
+.kv-grid { display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: auto; grid-auto-rows: minmax(32px, 46px); gap: 3px; flex: 0 1 auto; min-height: 0; }
 .kv-grid .wd { text-align: center; font-size: 14px; font-weight: 700; color: var(--muted); }
 .kv-grid .wd.sun { color: #ff6f91; }
 .kv-grid .wd.sat { color: #6f8cff; }
 .kv-cell {
   position: relative;
-  height: 46px;
   border-radius: 12px;
   background: var(--cream);
   display: flex;
@@ -395,8 +394,8 @@ body.night .advice .tile.need { background: #4a2f44; }
 .kv-cell .d { position: absolute; top: 2px; left: 6px; font-size: 12px; color: var(--muted); }
 /* はなまるは白っぽいので、子どもの色の丸に のせる */
 .kv-cell .flower {
-  width: 38px;
-  height: 38px;
+  height: min(38px, calc(100% - 4px));
+  aspect-ratio: 1;
   border-radius: 50%;
   background: var(--kid);
   display: flex;
@@ -405,19 +404,7 @@ body.night .advice .tile.need { background: #4a2f44; }
   font-size: 28px;
   line-height: 1;
 }
-.kv-cell .flower .ico { width: 30px; height: 30px; vertical-align: top; }
-.kv-cell .part {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  border: 3px solid var(--kid);
-  color: var(--kid);
-  font-weight: 700;
-  font-size: 15px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
+.kv-cell .flower .ico { width: 79%; height: 79%; vertical-align: top; }
 .kv-cell .wait { font-size: 16px; opacity: 0.7; }
 .kv-total { margin-top: auto; display: flex; flex-direction: column; gap: 6px; font-weight: 700; }
 .kv-total .yen {
@@ -460,8 +447,8 @@ body.night .kv-goal-chg { background: transparent; }
 .gp-item.cur { border-color: var(--kid); background: var(--kid-soft, #fff); }
 .gp-item > .ico { width: 48px; height: 48px; flex: none; }
 .gp-mid { flex: 1; min-width: 0; }
-.gp-name { display: flex; justify-content: space-between; gap: 8px; font-size: 19px; font-weight: 700; color: #5a4030; white-space: nowrap; }
-.gp-name > span { overflow: hidden; text-overflow: ellipsis; }
+.gp-name { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; font-size: 19px; font-weight: 700; color: #5a4030; }
+.gp-name > span { min-width: 0; overflow-wrap: anywhere; }
 .gp-name small { flex: none; font-size: 15px; color: #b07a00; }
 .gp-name small .ico { width: 1.1em; height: 1.1em; vertical-align: -0.15em; }
 .gp-item .kv-gauge { margin-top: 4px; }
@@ -484,20 +471,29 @@ body.night .kv-wait { color: #e8c977; }
 /* とどいたら「こうかんした」（おうちの人。取り消しは ない） */
 .kv-exchange { border: none; border-radius: 999px; padding: 2px 12px; background: #f5a623; color: #fff; font: inherit; font-size: 15px; font-weight: 700; white-space: nowrap; }
 .kv-exchange .ico { width: 1.1em; height: 1.1em; }
-/* 低い 画面（960×480 など）: もくひょうの はこを 1行に（もくひょう ⭐44/50・ゲージ・あと6） */
+/* 低い 画面（組んだ 高さが 520 より 低い。960×480・スマホの 横）: もくひょうの はこを 1行に（ゲージ・⭐44/50・あと6）。
+   app.js の fit() が body に kv-low を 付ける（画面の 本当の 高さでは きめない。2026-11-27） */
+body.kv-low .kv-goal { display: flex; align-items: center; gap: 8px; padding: 4px 10px; }
+body.kv-low .kv-goal-head { display: contents; }
+body.kv-low .kv-goal-head > span:last-child { order: 2; }
+body.kv-low .kv-goal .kv-gauge { order: 1; flex: 1; margin-top: 0; }
+body.kv-low .kv-goal .kv-gauge .kg-star { display: none; }
+body.kv-low .kv-goal-foot { display: contents; }
+body.kv-low .kv-goal-head > .kv-goal-num { order: 2; }
+body.kv-low .kv-goal-left { order: 3; }
+body.kv-low .kv-goal-chg { order: 4; }
+body.kv-low .kv-goal-dots { display: none; }
+/* 1行の はこでは ごほうびの 名前も 絵も 出さない（ゲージの 右の 旗が ごほうびの 絵。左にも 出すと 旗が 2本 ならぶ。えらぶ 画面で 名前が 見える。11-26） */
+body.kv-low .kv-goal-name { display: none; }
+/* とどいた 日は「こうかんした」が 長く、ゲージが つぶれて「成」しか 見えなかった（2026-11-27）: 2段に して、上の 段に ゲージを 幅いっぱい、
+   下の 段に ⭐54/50・こうかんした・かえる（マスは 空いた ぶんで 低く なる） */
+body.kv-low .kv-goal:has(.kv-exchange) { flex-wrap: wrap; row-gap: 3px; padding: 5px 10px; }
+body.kv-low .kv-goal:has(.kv-exchange) .kv-gauge { flex-basis: 100%; }
+body.kv-low .kv-goal:has(.kv-exchange) .kv-goal-left { margin-left: auto; }
+/* 1行の はこでは ゲージが ちぢむので、一言は 出さない（ゲージの しまは 出る） */
+body.kv-low .kv-wait { display: none; }
+body.kv-low .kv-total { gap: 4px; }
 @media (max-height: 560px) {
-  .kv-goal { display: flex; align-items: center; gap: 8px; padding: 4px 10px; }
-  .kv-goal-head { display: contents; }
-  .kv-goal-head > span:last-child { order: 2; }
-  .kv-goal .kv-gauge { order: 1; flex: 1; margin-top: 0; }
-  .kv-goal .kv-gauge .kg-star { display: none; }
-  .kv-goal-foot { display: contents; }
-  .kv-goal-head > .kv-goal-num { order: 2; }
-  .kv-goal-left { order: 3; }
-  .kv-goal-chg { order: 4; }
-  .kv-goal-dots { display: none; }
-  /* 1行の はこでは ごほうびの 名前も 絵も 出さない（ゲージの 右の 旗が ごほうびの 絵。左にも 出すと 旗が 2本 ならぶ。えらぶ 画面で 名前が 見える。11-26） */
-  .kv-goal-name { display: none; }
   .gp-sheet { padding: 10px 14px 8px; }
   .gp-sheet h3 { font-size: 20px; }
   .gp-sub { margin-bottom: 6px; }
@@ -505,12 +501,6 @@ body.night .kv-wait { color: #e8c977; }
   .gp-item { padding: 4px 10px; }
   .gp-item > .ico { width: 36px; height: 36px; }
   .gp-close { margin-top: 6px; padding: 4px 24px; }
-  /* 1行の はこでは ゲージが ちぢむので、一言は 出さない（ゲージの しまは 出る） */
-  .kv-wait { display: none; }
-  .kv-total { gap: 4px; }
-  /* 6週ある 月でも 下の はこが 切れないように マスを 少し 低く */
-  .kv-cell { height: 38px; }
-  .kv-cell .flower .ico { width: 26px; height: 26px; }
 }
 body.night .kv-goal-head { color: #ffd76a; }
 
@@ -642,12 +632,9 @@ body.adult-narrow .settings .s-goals .g-pt::before { content: ""; display: inlin
 .kv-status {
   margin-top: 8px;
   border-radius: 18px;
-  padding: 10px 12px;
   background: var(--sky);
-  font-size: 18px;
   font-weight: 700;
   text-align: center;
-  line-height: 1.4;
 }
 .kv-status.ok { background: #e3f7ea; color: #2f9a62; }
 
@@ -810,25 +797,21 @@ body.lowpower *, body.lowpower *::before, body.lowpower *::after {
   background: rgba(0, 0, 0, 0.5);
   z-index: 20;
   display: flex;
-  align-items: center;
   justify-content: center;
 }
 .settings[hidden], .sleep[hidden] { display: none; }
 .settings .panel {
-  width: 720px;
   background: var(--card);
   color: var(--text);
   border-radius: 26px;
-  padding: 12px 28px;
   font-size: 20px;
-  max-height: 470px;
   overflow-y: auto;
 }
 .settings .row { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
 .settings .row label { display: flex; align-items: center; gap: 6px; }
 .settings input[type=radio], .settings input[type=checkbox] { width: 24px; height: 24px; }
 .settings .note.error { color: var(--pink); min-height: 1em; margin-top: 2px; }
-.settings .label { width: 250px; font-weight: 700; }
+.settings .label { font-weight: 700; }
 .settings input {
   font: inherit;
   font-size: 22px;
@@ -840,7 +823,7 @@ body.lowpower *, body.lowpower *::before, body.lowpower *::after {
 }
 .settings input[type=number] { width: 90px; }
 .settings .note { font-size: 16px; color: var(--muted); margin: 8px 0 0; }
-.settings .buttons { display: flex; justify-content: flex-end; gap: 12px; margin-top: 10px; }
+.settings .buttons { display: flex; gap: 12px; }
 .settings button {
   font: inherit;
   font-size: 20px;
@@ -853,7 +836,7 @@ body.lowpower *, body.lowpower *::before, body.lowpower *::after {
 .settings button.ghost { background: transparent; color: var(--text); }
 
 /* 設定画面のタブ（がめん / こども） */
-.settings .s-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.settings .s-head { margin-bottom: 4px; }
 .settings .s-head h2 { margin: 0; }
 .settings button.small { font-size: 18px; padding: 4px 14px; }
 
@@ -1052,7 +1035,7 @@ body.night .lk-keys button { background: rgba(255, 255, 255, 0.08); }
 .su-cards small { font-size: 15px; font-weight: 400; color: var(--muted); }
 .su-cards button[hidden] { display: none; }
 /* 使い方の カードの 絵（docs/design/raw/usage-*.png を 小さく した もの） */
-#su-place button { justify-content: flex-start; padding: 8px 10px 10px; gap: 4px; }
+#su-place button { justify-content: flex-start; gap: 4px; }
 #su-place img { height: 80px; max-width: 100%; object-fit: contain; }
 #su-place b { font-size: 19px; line-height: 1.3; }
 #su-place small { line-height: 1.4; }
@@ -1123,7 +1106,6 @@ body.portrait .su-buttons button { padding: 8px 20px; }
 /* ---- たておき（幅600 で組む）---- */
 body.portrait .board {
   grid-template-columns: 1fr;
-  grid-template-rows: auto 1fr 230px;
 }
 /* ひにち: よこ ながの カードにして、左に ひにち・右に とけい */
 body.portrait .today {
@@ -1148,11 +1130,9 @@ body.portrait .kv-title { font-size: 24px; }
 body.portrait .kv-tab { font-size: 16px; padding: 4px 10px; }
 
 /* 重ねて出す画面は 盤面の幅に おさめる */
-.settings .panel { max-width: calc(var(--bw, 960px) - 20px); }
 .su-board { max-width: calc(var(--bw, 960px) - 20px); }
 body.portrait .settings .row { flex-wrap: wrap; }
 body.portrait .settings .label { width: 100%; }
-body.portrait .settings .panel { max-height: calc(var(--bh, 480px) - 40px); }
 body.portrait .su-cards { flex-direction: column; }
 body.portrait .su-cards button { align-items: flex-start; padding: 10px 16px; text-align: left; }
 /* 縦: 絵は 左、言葉は 右（カードを 縦に ならべて 高さを つめる） */
@@ -1164,7 +1144,6 @@ body.portrait .su-area { flex-direction: column; }
 .settings .row[hidden] { display: none; }
 /* たておき: 設定の ボタンは おりかえす（子どもの 画面の 見出しは 1行の まま。2026-11-19） */
 .settings .buttons button { white-space: nowrap; }
-body.portrait .settings .buttons { flex-wrap: wrap; }
 .settings .s-kids select { font-size: 16px; max-width: 180px; min-width: 0; flex: 0 1 auto; text-overflow: ellipsis; }
 .settings .s-kids .k-moves { display: flex; gap: 4px; flex: none; }
 .settings .s-kids .k-moves button { width: 34px; height: 34px; min-width: 0; padding: 0; }
@@ -1172,10 +1151,10 @@ body.portrait .settings .buttons { flex-wrap: wrap; }
 body.portrait .settings .s-kids li {
   display: grid;
   grid-template-columns: auto auto minmax(0, 1fr) auto;
-  grid-template-areas: "sw name name moves" "sw hon lev show";
+  grid-template-areas: "sw name name moves" "hon hon lev show";
   gap: 6px 8px;
 }
-body.portrait .settings .s-kids .swatch { grid-area: sw; align-self: start; }
+body.portrait .settings .s-kids .swatch { grid-area: sw; align-self: center; }
 body.portrait .settings .s-kids input[type=text] { grid-area: name; min-width: 0; }
 body.portrait .settings .s-kids select[data-act=honor] { grid-area: hon; }
 body.portrait .settings .s-kids select[data-act=level] { grid-area: lev; max-width: none; width: 100%; }
@@ -1198,7 +1177,6 @@ body.portrait .settings .s-kids .k-moves { grid-area: moves; }
   margin: auto;
   width: 820px;
   max-width: calc(var(--bw, 960px) - 20px);
-  min-height: 400px;
   background: var(--card);
   color: var(--text);
   border-radius: 30px;
@@ -1221,14 +1199,14 @@ body.portrait .settings .s-kids .k-moves { grid-area: moves; }
 .tu-icon { font-size: 80px; line-height: 1.1; }
 .tu-title { font-size: 32px; font-weight: 700; color: var(--orange); margin: 6px 0 10px; }
 .tu-text { font-size: 24px; line-height: 1.6; flex: 1; }
-.tu-board.for-parent .tu-text { font-size: 20px; text-align: left; }
+.tu-board.for-parent .tu-text { text-align: left; }
 .tu-dots { display: flex; gap: 10px; margin: 12px 0; }
 .tu-dots span { width: 12px; height: 12px; border-radius: 50%; background: rgba(0, 0, 0, 0.15); }
 .tu-dots span.on { background: var(--orange); }
 body.night .tu-dots span { background: rgba(255, 255, 255, 0.2); }
 body.night .tu-dots span.on { background: var(--orange); }
-.tu-buttons { display: flex; align-items: center; gap: 12px; width: 100%; }
-.tu-hide { margin-right: auto; display: flex; align-items: center; gap: 8px; font-size: 18px; color: var(--muted); }
+.tu-buttons { align-items: center; gap: 12px; width: 100%; }
+.tu-hide { display: flex; align-items: center; color: var(--muted); }
 .tu-hide input { width: 22px; height: 22px; }
 /* 2026-11-20 から 出さない。ボタンは 右に よせた まま */
 .tu-hide[hidden] { display: flex; visibility: hidden; }
@@ -1244,7 +1222,6 @@ body.night .tu-dots span.on { background: var(--orange); }
 .tu-buttons button.ghost { background: transparent; color: var(--text); }
 .tu-buttons button[hidden] { display: none; }
 body.portrait .tu-buttons { flex-wrap: wrap; }
-body.portrait .tu-hide { width: 100%; }
 body.portrait .tu-hide[hidden] { display: none; }
 .settings .buttons { flex-wrap: wrap; }
 #s-bright-status { font-size: 17px; color: var(--muted); }
@@ -1327,20 +1304,6 @@ body.portrait .bdv-go { min-width: 0; width: 100%; }
   .bdv-cheer.big b { display: block; margin-top: 4px; }
   .bdv-items li { font-size: 21px; padding: 8px 12px; }
 }
-.kv-add {
-  flex: none;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  border: 2px dashed var(--muted);
-  background: transparent;
-  color: var(--muted);
-  font: inherit;
-  font-size: 20px;
-  line-height: 28px;
-  padding: 0;
-}
-.kv-add[hidden] { display: none; }
 .kv-tasks-head .kv-progress { margin-left: auto; }
 
 /* 「1回だけ」を その場で たす */
@@ -1357,6 +1320,9 @@ body.portrait .bdv-go { min-width: 0; width: 100%; }
 .qk-board {
   position: relative;
   width: 860px;
+  /* 画面（切り欠きの 余白を 引いた 入れもの）の 左右に 10px あけ、それを こえない（Redmi の 横で 右の 角が 画面の 端に 付いて 切れた。.quick は fit の zoom の 外） */
+  max-width: calc(100% - 20px);
+  margin: 0 10px;
   max-height: calc(100vh - 20px);
   max-height: calc(100dvh - 20px);   /* iPhone の Safari は 100vh が 下の 帯の 裏まで ある（ボタンが 隠れる）。見えて いる 高さで */
   overflow-y: auto;
@@ -1366,7 +1332,7 @@ body.portrait .bdv-go { min-width: 0; width: 100%; }
   padding: 14px 26px 18px;
 }
 .qk-board .kv-close { position: absolute; top: 10px; left: 12px; }
-.qk-title { text-align: center; font-size: 22px; font-weight: 700; color: var(--orange); margin-bottom: 10px; padding: 0 44px; }
+.qk-title { text-align: center; font-weight: 700; color: var(--orange); margin-bottom: 10px; padding: 0 44px; }
 .qk-body { display: flex; gap: 20px; }
 .qk-form { flex: 3; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .qk-side { flex: 2; min-width: 0; }
@@ -1401,8 +1367,7 @@ body.portrait .bdv-go { min-width: 0; width: 100%; }
 .qk-board input::placeholder { color: var(--muted); opacity: 0.6; }
 .qk-board input.need, .qk-board input.need:focus { border-color: var(--pink); outline: 2px solid var(--pink); outline-offset: 0; }
 /* 見出しは ことばの 切れ目で 折る（字の 幅が 広い 端末で「た／す」に 割れていた） */
-.qk-title { word-break: keep-all; font-size: clamp(17px, 5vw, 22px); }
-body.portrait .qk-title { font-size: clamp(17px, 5vw, 19px); }
+.qk-title { word-break: keep-all; text-wrap: balance; font-size: clamp(17px, 5vw, 22px); }
 .kv-tasks-head .kv-add2 { flex: none; font-size: 14px; padding: 2px 10px; align-self: center; }
 .qk-error { margin: 0; min-height: 20px; color: var(--pink); font-size: 15px; }
 .qk-ok {
@@ -1440,25 +1405,17 @@ body.portrait .qk-body { flex-direction: column; }
 
 /* 設定画面: 左に 項目、右に その なかみ（2だんの 階層） */
 .settings .panel {
-  width: 900px;
-  max-height: calc(var(--bh, 480px) - 10px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
   padding: 12px 22px 14px;
 }
-.settings .s-title { margin: 0 0 8px; }
-.settings .s-nav { flex: none; width: 176px; display: flex; flex-direction: column; gap: 6px; }
+.settings .s-nav { display: flex; }
 .settings .s-nav button {
-  background: transparent;
-  color: var(--text);
   border-color: #f0dcd4;
   text-align: left;
-  font-size: 18px;
-  padding: 6px 14px;
 }
-.settings .s-nav button.on { background: var(--orange); border-color: var(--orange); color: #fff; }
-.settings .s-pages { flex: 1; min-width: 0; overflow-y: auto; padding-right: 4px; }
+.settings .s-pages { min-width: 0; padding-right: 4px; }
 .settings .s-page[hidden], .settings .s-group[hidden] { display: none; }
 .settings h3 { display: flex; align-items: center; gap: 8px; margin: 2px 0 6px; font-size: 18px; color: var(--orange); }
 /* 撮影用に 一部の 文字を 隠す（ヘルプの いちばん 下。photo.js） */
@@ -1472,7 +1429,6 @@ body.portrait .qk-body { flex-direction: column; }
 .s-photo-list { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .s-photo-list label { display: inline-flex; align-items: center; gap: 4px; }
 .settings .s-page h3 ~ h3, .settings .s-group h3, .settings .s-page .row + h3 { margin-top: 16px; }
-.settings .label { width: 210px; }
 .settings .s-choices { display: flex; flex-direction: column; gap: 8px; margin-bottom: 6px; }
 .settings .s-choice { display: flex; align-items: flex-start; gap: 10px; border: 2px solid #f0dcd4; border-radius: 16px; padding: 8px 12px; }
 .settings .s-choice input { flex: none; margin-top: 2px; }
@@ -1507,14 +1463,11 @@ body.portrait .qk-body { flex-direction: column; }
 .cal-pick .cal-share { margin: 2px 0 6px; padding: 6px 10px; border-radius: 10px; background: var(--cream); color: var(--text, inherit); }
 .cal-pick .cal-allow { margin-bottom: 4px; }
 .settings .buttons { margin-top: 8px; }
-body.portrait .settings .s-nav { width: auto; flex-direction: row; flex-wrap: wrap; }
-body.portrait .settings .s-nav button { font-size: 16px; padding: 4px 12px; }
+body.portrait .settings .s-nav { width: auto; flex-direction: row; }
 /* 項目を かえても 大きさが かわらないように */
-.settings .panel { height: min(470px, calc(var(--bh, 480px) - 10px)); }
 .settings .label { width: 180px; flex: none; }
 .settings #s-bright-row { flex-wrap: wrap; row-gap: 4px; }
 .settings #s-bright-status { flex: 1; min-width: 0; font-size: 15px; color: var(--muted); }
-body.portrait .settings .panel { height: auto; }
 /* 設定画面の 項目は 上の タブ（おうちの人向け） */
 .settings .s-head {
   display: flex;
@@ -1531,29 +1484,23 @@ body.portrait .settings .panel { height: auto; }
   border: 2px solid #f0dcd4;
   border-bottom: 2px solid #f0dcd4;
   border-radius: 14px 14px 0 0;
-  background: rgba(0, 0, 0, 0.03);
   color: var(--muted);
   font-size: 17px;
   padding: 6px 14px;
   white-space: nowrap;
 }
 .settings .s-nav button.on {
-  background: var(--card);
-  border-color: #f0dcd4;
-  border-bottom-color: var(--card);
   color: var(--orange);
   font-weight: 700;
 }
-.settings .s-pages { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 4px 0 2px; }
+.settings .s-pages { flex: 1; min-height: 0; overflow-y: auto; }
 body.portrait .settings .s-head { flex-direction: column; align-items: stretch; gap: 0; }
-body.portrait .settings .s-nav button { font-size: 15px; padding: 5px 10px; }
-body.portrait .settings .s-nav { flex-wrap: nowrap; gap: 2px; }
-body.portrait .settings .s-nav button { font-size: 14px; padding: 5px 8px; }
+body.portrait .settings .s-nav { gap: 2px; }
 
 /* カレンダーを つかわない ときは よていの カードを なくす */
 body.no-cal .schedule { display: none; }
 body.no-cal .board { grid-template-columns: 230px 1fr; }
-body.portrait.no-cal .board { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+body.portrait.no-cal .board { grid-template-columns: 1fr; }
 
 /* とけい: 12時間の ごぜん・ごご、アナログ（分は 赤・時は 青） */
 .clock .ampm { font-size: 20px; margin-right: 6px; vertical-align: 8px; color: var(--muted); }
@@ -1576,14 +1523,13 @@ body.portrait .clock.analog { width: 170px; height: 170px; }
 
 /* 縦置きでも 設定画面の 大きさを 固定して、いつも 上に そろえる */
 .settings .panel { align-self: flex-start; margin-top: 6px; }
-body.portrait .settings .panel { height: calc(var(--bh, 960px) - 20px); max-height: none; }
+body.portrait .settings .panel { max-height: none; }
 
 /* チュートリアルの もどる・つぎへ は まんなかに ならべ、いちを かえない（もどるは 最初は うすく して おせない） */
-.tu-buttons { display: grid; grid-template-columns: 1fr auto auto 1fr; }
+.tu-buttons { display: grid; }
 .tu-hide { margin-right: 0; justify-self: start; }
 .tu-buttons button { min-width: 160px; }
 .tu-buttons button:disabled { opacity: 0.3; }
-body.portrait .tu-buttons { grid-template-columns: 1fr auto auto 1fr; }
 body.portrait .tu-hide { grid-column: 1 / -1; grid-row: 2; justify-self: center; width: auto; }
 body.portrait .tu-buttons button:first-of-type { grid-column: 2; }
 .tu-board.for-parent .tu-text { line-height: 1.55; }
@@ -1632,7 +1578,7 @@ body.portrait .tu-board { height: min(720px, calc(var(--bh, 960px) - 40px)); }
 .settings .s-qr-url a { color: inherit; }
 .settings .s-contact-info { font-size: 15px; color: var(--muted); margin-top: 8px; line-height: 1.6; }
 .settings .s-qr-row .note { margin-top: 0; }
-body.portrait .settings .s-qr-row { flex-direction: column; align-items: center; }
+body.portrait .settings .s-qr-row { flex-direction: column; }
 
 /* チュートリアルの 見本は 文と まざらないよう、うすい わくの 中に 小さめに 出す */
 .tu-preview { margin: 8px 0 2px; border: 2px dashed rgba(0, 0, 0, 0.15); border-radius: 18px; background: rgba(0, 0, 0, 0.04); }
@@ -1665,9 +1611,9 @@ body:not(.portrait) .tu-board.for-parent.has-preview .tu-text { font-size: 18px;
 
 /* 1台で 使うときの「みました」（おうちの人が おす） */
 .kv-status .kv-approve, .kv-status .kv-undo {
-  font: inherit; font-weight: 700; margin-top: 8px; border-radius: 999px; cursor: pointer;
+  font: inherit; font-weight: 700; border-radius: 999px; cursor: pointer;
 }
-.kv-status .kv-approve { font-size: 20px; padding: 8px 22px; border: 3px solid #2f9a62; background: #fff; color: #2f9a62; }
+.kv-status .kv-approve { border: 3px solid #2f9a62; background: #fff; color: #2f9a62; }
 .kv-status .kv-undo { font-size: 14px; padding: 2px 14px; border: 2px solid currentColor; background: transparent; color: inherit; opacity: 0.7; }
 body.night .kv-status .kv-approve { background: transparent; color: #6fd39b; border-color: #6fd39b; }
 
@@ -1840,20 +1786,26 @@ body:not(.portrait) .settings .s-head { gap: 10px; }
 .su-times .label { width: 80px; font-weight: 700; }
 .su-times input { flex: none; width: auto; }
 .su-board .su-sub { margin: 12px 0 6px; }
-#setup .su-names { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); overflow-x: hidden; }
-#setup .su-names input { flex: 1; min-width: 0; width: auto; }
-/* 年齢の めやすは 切らない（「小学3年〜＋ふりがな」が 185px で 切れた。2026-11-22 iPlay の 縦）。のこりの 幅は 名前の 欄 */
-#setup .su-names select { max-width: none; }
+#setup .su-names { grid-template-columns: minmax(0, 1fr); overflow-x: hidden; }
 /*   横も 1列に（2列だと 年齢の めやすを 切らない 分 名前の 欄が せまく なる。下は あいて いた） */
-body:not(.portrait) #setup .su-names { grid-template-columns: minmax(0, 1fr); max-height: 290px; }
-body.portrait #setup .su-names { grid-template-columns: minmax(0, 1fr); }
-/* スマホ: 名前の 欄が せまく「なまえ」が 切れた ので、年齢の めやすは 名前の 下の 行に（2026-11-19） */
-@media (max-width: 480px) {
-  #setup .su-names li { flex-wrap: wrap; }
-  #setup .su-names select { flex: 0 0 calc(100% - 40px); max-width: none; margin-left: 40px; }
-}
-.su-tasks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+body:not(.portrait) #setup .su-names { max-height: 290px; }
+/*   縦は 高さに 余裕が あるので 区切らない（年齢の めやすが 下の 行に 回ると、4人目が 一覧の 中の スクロールに 隠れた） */
+body.portrait #setup .su-names { max-height: none; }
+/* 1行に 色の丸＋名前の欄（12字ぶん）＋年齢の めやす が 入らなければ、年齢の めやすを 下の 行に 回し、名前の 欄は 行の 幅いっぱいに。
+   12字ぶんは 名前の 字の 大きさ（em）で はかるので、端末や ブラウザの 文字の 大きさを 上げても 入れた 名前が 全部 見える
+   （2026-11-28 テスターの声「名前の欄に『な』とだけ出ていた」。前は 画面の 幅 480px で 分けて いて、縦の タブレットで 8字、文字を 大きく すると 2〜3字 しか 見えなかった）。
+   色の 丸は 左の 40px に はみ出させて、下の 行の 年齢の めやすを 名前の 欄と 左を そろえる */
+#setup .su-names li { flex-wrap: wrap; gap: 6px 10px; padding-left: 40px; }
+#setup .su-name { display: flex; align-items: center; gap: 10px; min-width: 0; margin-left: -40px; font-size: 22px; flex: 100 1 calc(12em + 68px); }
+#setup .su-name input { flex: 1; min-width: 0; width: auto; }
+/* 年齢の めやすは 切らない（「小学3年〜＋ふりがな」が 185px で 切れた。2026-11-22 iPlay の 縦）。下の 行に 回ったら 行の 幅いっぱい */
+#setup .su-names select { flex: 1 1 auto; max-width: none; min-width: 0; }
+.su-tasks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .su-tasks input { width: 100%; box-sizing: border-box; }
+.su-tasks li { display: flex; align-items: center; gap: 8px; }
+.su-tasks li > input { flex: 1; min-width: 0; }
+.su-tasks .su-imp { flex: none; display: flex; align-items: center; gap: 4px; font-size: 16px; font-weight: 700; white-space: nowrap; }
+.su-tasks .su-imp input { width: auto; }
 .su-yen { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; font-size: 19px; font-weight: 700; }
 .su-board .su-yen input { flex: none; width: 90px; text-align: center; }
 #su-cal-box { margin-top: 12px; }
@@ -1926,11 +1878,8 @@ body.lowpower .cn-spin { animation: cn-spin 0.8s linear infinite !important; }
 .weather .card-head h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .weather .summary { flex: none; }
 /* がんばりカレンダーの ボタン: きょう できた こと */
-.kid-btn .dots { display: flex; gap: 5px; justify-content: center; flex-wrap: wrap; }
-.kid-btn .dots i { width: 13px; height: 13px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.95); box-sizing: border-box; }
-.kid-btn .dots i.on { background: #fff; }
-.kids.mode-row .kid-btn .dots i { width: 10px; height: 10px; }
-.kids.mode-icon .kid-btn .dots { display: none; }
+.kid-btn .dots { display: flex; justify-content: center; flex-wrap: wrap; }
+.kid-btn .dots i { border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.95); box-sizing: border-box; }
 /* ホームの ボタンの まる（できたら はなまる） */
 .kid-btn .dots { gap: 6px; }
 .kid-btn .dots i { width: 26px; height: 26px; border-width: 3px; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 22px; line-height: 1; }
@@ -1966,56 +1915,42 @@ body:not(.portrait) .today { grid-area: today; }
 body:not(.portrait) .weather { grid-area: weather; }
 body:not(.portrait) .kids-card { grid-area: kids; min-height: 0; }
 body:not(.portrait) .schedule { grid-area: schedule; min-height: 0; overflow: hidden; }
-/* ひにち: たておきと おなじく 左に ひにち・右に とけい */
+/* ひにち（よこおき）: grid で ならべる。並びの 決まりは 下の「さいしゅう」 */
 body:not(.portrait) .today {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: center;
   justify-items: center;
-  align-content: center;
-  padding: 8px 10px;
-  row-gap: 2px;
 }
-body:not(.portrait) .month { grid-column: 1; grid-row: 1; font-size: 26px; }
+body:not(.portrait) .month { grid-column: 1; grid-row: 1; }
 body:not(.portrait) .day { grid-column: 1; grid-row: 2; margin: 0; }
-body:not(.portrait) .day #day { font-size: 72px; }
-body:not(.portrait) .day .unit { font-size: 26px; }
-body:not(.portrait) .weekday { grid-column: 1; grid-row: 3; margin: 2px 0 0; font-size: 20px; padding: 3px 14px; }
-body:not(.portrait) .clock { grid-column: 2; grid-row: 1 / 3; margin: 0; font-size: 52px; }
-body:not(.portrait) .greeting { grid-column: 2; grid-row: 3; font-size: 16px; }
-/* よこおきの ひにち・とけい: 上に 月、まんなかに 大きく 日、下の 行に 曜日と とけい、いちばん下に あいさつ（上下の 余白を へらす） */
+body:not(.portrait) .weekday { grid-column: 1; grid-row: 3; }
+body:not(.portrait) .clock { grid-column: 2; grid-row: 1 / 3; }
+body:not(.portrait) .greeting { grid-column: 2; grid-row: 3; }
+/* よこおきの ひにち・とけい: 上下の 余白を へらす（並びは 下の「さいしゅう」） */
 body:not(.portrait) .today {
-  grid-template-columns: auto auto;
-  grid-template-areas: "month month" "day day" "weekday clock" "greeting greeting";
   justify-content: center;
   align-content: center;
-  column-gap: 14px;
-  row-gap: 0;
   padding: 4px 8px;
 }
-body:not(.portrait) .month { grid-area: month; font-size: 30px; line-height: 1.1; }
+body:not(.portrait) .month { grid-area: month; line-height: 1.1; }
 body:not(.portrait) .day { grid-area: day; white-space: nowrap; }
-body:not(.portrait) .day #day { font-size: 104px; }
-body:not(.portrait) .day .unit { font-size: 32px; }
-body:not(.portrait) .weekday { grid-area: weekday; margin: 4px 0 0; font-size: 24px; padding: 3px 16px; white-space: nowrap; }
-body:not(.portrait) .clock { grid-area: clock; margin: 4px 0 0; font-size: 44px; line-height: 1; white-space: nowrap; }
+body:not(.portrait) .weekday { grid-area: weekday; white-space: nowrap; }
+body:not(.portrait) .clock { grid-area: clock; line-height: 1; white-space: nowrap; }
 body:not(.portrait) .greeting { grid-area: greeting; margin-top: 4px; font-size: 18px; }
 /* アナログ時計の ときは、左に 月・日・曜日、右に 時計 */
-body:not(.portrait) .today:has(.clock.analog) { grid-template-areas: "month clock" "day clock" "weekday clock" "greeting greeting"; column-gap: 10px; }
+body:not(.portrait) .today:has(.clock.analog) { column-gap: 10px; }
 body:not(.portrait) .today:has(.clock.analog) .day #day { font-size: 76px; }
 body:not(.portrait) .today:has(.clock.analog) .day .unit { font-size: 26px; }
 body:not(.portrait) .today:has(.clock.analog) .weekday { font-size: 20px; padding: 2px 12px; }
 body:not(.portrait) .clock.analog { width: 130px; height: 130px; margin: 0; align-self: center; }
 /* よこおきの ひにち・とけい（さいしゅう）: 上の 行に「10がつ 21にち」、下の 行に 曜日（小さめ）と 時刻（大きめ）。あいさつは 出さない */
 body:not(.portrait) .greeting { display: none; }
-body:not(.portrait) .today { grid-template-areas: "month day" "weekday clock"; column-gap: 10px; row-gap: 6px; align-items: center; }
+body:not(.portrait) .today { column-gap: 10px; align-items: center; }
 body:not(.portrait) .month { justify-self: end; align-self: end; margin-bottom: 14px; font-size: 32px; }
 body:not(.portrait) .day { justify-self: start; }
 body:not(.portrait) .day #day { font-size: 96px; }
 body:not(.portrait) .day .unit { font-size: 32px; }
-body:not(.portrait) .weekday { justify-self: end; margin: 0; font-size: 18px; padding: 3px 12px; }
-body:not(.portrait) .clock { justify-self: start; margin: 0; font-size: 60px; }
-body:not(.portrait) .today:has(.clock.analog) { grid-template-areas: "month clock" "day clock" "weekday clock"; }
+body:not(.portrait) .weekday { margin: 0; padding: 3px 12px; }
+body:not(.portrait) .clock { margin: 0; }
 body:not(.portrait) .today:has(.clock.analog) .month { justify-self: center; align-self: center; margin: 0; }
 body:not(.portrait) .today:has(.clock.analog) .day, body:not(.portrait) .today:has(.clock.analog) .weekday { justify-self: center; }
 /* 曜日の 行（左右の きのう・あしたは よこおきの ときだけ） */
@@ -2054,15 +1989,12 @@ body:not(.portrait) .today:has(.clock.analog) .wd-side { display: none; }
 .kv-status .kv-approve, .kv-status .kv-undo, .kv-status .kv-back-today { margin-top: 0; }
 .kv-status .kv-approve { font-size: 16px; padding: 4px 14px; border-width: 2px; }
 /* ボタンの「きょう」「こんげつ」の 行 */
-.kid-btn .tally { display: flex; align-items: center; gap: 6px; max-width: 100%; }
-.kid-btn .tally .tl { flex: none; font-size: 15px; font-weight: 700; opacity: 0.95; }
+.kid-btn .tally { display: flex; align-items: center; max-width: 100%; }
+.kid-btn .tally .tl { flex: none; font-weight: 700; opacity: 0.95; }
 .kid-btn .tally .tl::after { content: "："; }
-.kid-btn .tally .dots { min-width: 0; justify-content: flex-start; }
-.kid-btn .tally .num { font-size: 17px; font-weight: 700; white-space: nowrap; }
-.kids.mode-row .kid-btn .tally .tl { font-size: 12px; }
-.kids.mode-row .kid-btn .tally .num { font-size: 13px; }
+.kid-btn .tally .dots { justify-content: flex-start; }
+.kid-btn .tally .num { font-weight: 700; white-space: nowrap; }
 .kids.mode-icon .kid-btn .tally .tl { display: none; }
-.kids.mode-icon .kid-btn .tally .num { font-size: 12px; }
 .kids.mode-icon .kid-btn .dots { display: flex; }
 
 /* 2台連携: Android（アプリ）と iPhone（QR）の つなぎかたを 分けて 見せる */
@@ -2367,9 +2299,6 @@ body.night .wl-in { background: transparent; color: #6fd39b; box-shadow: inset 0
 .settings .s-features li { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 6px 0; border-bottom: 2px dashed #f0dcd4; }
 .settings .s-features .g-name { flex: 1; min-width: 6em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .settings .s-features label.off { opacity: 0.55; }
-.settings .s-features .s-rate { white-space: nowrap; }
-.settings .s-features .s-rate[hidden] { display: none; }
-.settings .s-features .s-rate input { width: 5em; margin: 0 4px; }
 
 /* ---- 押して 覚える ガイド（guide.js。2026-11-20）。見せる ところ だけ 明るく、ほかは 半分 暗く ---- */
 .guide { position: fixed; inset: 0; z-index: 28; pointer-events: none; }
@@ -2555,3 +2484,33 @@ body.wide .settings #s-error { grid-column: 2; grid-row: 5; margin: 0; }
 body.wide .settings .buttons { grid-column: 2; grid-row: 6; margin-top: 2px; }
 body.wide .settings .buttons button { font-size: 16px; padding: 3px 14px; }
 body.wide .settings #s-error:empty { min-height: 0; }
+
+/* 家の 外から 見る（見るだけ。view.js。2026-11-27）: 上の 細い 帯（中身は app.js の setTopBar で 帯の 分 下げる）・押した ときの 一言・はじめの 画面 */
+.view-bar {
+  position: fixed; left: 0; right: 0; top: var(--sa-t0, 0px); z-index: 50;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 4px 10px 4px calc(10px + var(--sa-l, 0px));
+  background: #5a4a6e; color: #fff; font-size: 14px; line-height: 1.3; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+.view-bar[hidden] { display: none; }
+.view-bar .vb-tag { font-weight: 700; white-space: nowrap; }
+/*   写しの 日時は 切らない（いちばん 大事）。幅が 足りない ときは ボタンを 下の 行へ（スマホの 縦） */
+.view-bar .vb-at { flex: 1 0 auto; white-space: nowrap; }
+.view-bar .vb-btns { display: flex; gap: 6px; flex: none; margin-left: auto; }
+.view-bar button { font: inherit; font-size: 13px; font-weight: 700; padding: 3px 10px; border-radius: 999px; border: 1.5px solid rgba(255, 255, 255, 0.7); background: transparent; color: #fff; white-space: nowrap; }
+.view-bar button[hidden] { display: none; }
+.view-bar button:disabled { opacity: 0.5; }
+.view-toast {
+  position: fixed; left: 50%; bottom: calc(18px + var(--sa-b, 0px)); transform: translateX(-50%); z-index: 60; max-width: 90vw;
+  padding: 10px 18px; border-radius: 14px; background: rgba(40, 40, 48, 0.92); color: #fff; font-size: 16px; font-weight: 700; text-align: center; pointer-events: none;
+}
+.view-toast[hidden] { display: none; }
+.view-start .su-board { min-height: 0; }
+.view-start .su-cards button b { font-size: 21px; }
+.view-start .su-cards button:disabled { opacity: 0.5; }
+.view-start .su-cards button[hidden] { display: none; }
+.view-start .su-error { min-height: 1.2em; }
+/* 見るだけの 画面: 書く ための ボタンは 出さない（設定・1回だけの やること・いまから やる・おさいふの 入力・おしらせの ガイド）。
+   みました・こうかんした は 状態が 分かる ように うすく 残す（押すと「見るだけです」） */
+body.view-mode #gear-btn, body.view-mode #kv-add2, body.view-mode .kv-list button.go, body.view-mode #wl-want-add, body.view-mode .wl-btns,
+body.view-mode #gd-ask, body.view-mode .guide { display: none !important; }
+body.view-mode #kv-approve, body.view-mode #kv-undo, body.view-mode #kv-exchange { opacity: 0.45; }

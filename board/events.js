@@ -18,7 +18,8 @@
   var calTimer = null, calError = false, calSeq = 0, calLoading = false;
 
   function calSource() {
-    if (window.BoardApi.web) return null;
+    // 見るだけの 画面（家の 外から 見る）は 予定を 出さない（予定は 家の ボードの 端末・URL から 読む もので、写しには 入らない）
+    if (window.BoardApi.web || window.BoardApi.view) return null;
     var c = B.settings.calendar;
     if (c && c.type === "none") return null;
     // この端末の カレンダー（アプリ。2026-11-21）。url は 読みこみ先が かわったかを くらべる ための しるし（board.js）

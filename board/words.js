@@ -218,7 +218,7 @@
     goalWaitNum: { kinder: "{i:hourglass} +{x}", lower: "{i:hourglass} +{x}", upper: "{i:hourglass} +{x}" },
     goalWaitText: { kinder: "は {parent}が みたら たまるよ", lower: "は {parent}が みたら たまるよ", upper: "は {parent}が 見たら たまるよ" },
     goalTotal: { kinder: "{i:point-star} これまで {x}", lower: "{i:point-star} これまで {x}", upper: "{i:point-star} これまで {x}" },
-    goalExchange: { kinder: "{i:gift} {parent} こうかんした", lower: "{i:gift} {parent} こうかんした", upper: "{i:gift} {parent} 交かんした" },
+    goalExchange: { kinder: "{i:gift} {parent} こうかんした", lower: "{i:gift} {parent} こうかんした", upper: "{i:gift} {parent} こうかんした" },   // 換は 中学の 字。子ども向けは どの 段階も ひらがな（2026-11-27 社長）
     monthFlowers: { kinder: "{i:hanamaru} {m}がつ {n}こ", lower: "{i:hanamaru} {m}がつ {n}こ", upper: "{i:hanamaru} {m}月 {n}こ" },
 
     // ---- 予定の URL の まちがい（おうちの人向け。BoardApi.calUrlProblem が "share" の とき） ----
@@ -250,6 +250,20 @@
     gdTap: { kinder: "ひかって いる ところを おしてね", lower: "ひかって いる ところを おしてね", upper: "光って いる ところを おしてね" },
     gdNext: { kinder: "つぎへ", lower: "つぎへ", upper: "つぎへ" },
     gdSkip: { kinder: "とばす", lower: "とばす", upper: "とばす" },
+
+    // ---- 1回だけの やることを たす 窓（kids.js の setQuickEdit・openQuick まわり）----
+    qkTitleAdd: { kinder: "1かいだけの やることを たす", lower: "1かいだけの やることを たす", upper: "1回だけの やることを 足す" },
+    qkTitleEdit: { kinder: "1かいだけの やることを なおす", lower: "1かいだけの やることを なおす", upper: "1回だけの やることを 直す" },
+    qkOkAdd: { kinder: "たす", lower: "たす", upper: "足す" },
+    qkOkEdit: { kinder: "なおす", lower: "なおす", upper: "直す" },
+    qkVoice: { kinder: "やることを はなしてね", lower: "やることを はなしてください", upper: "やることを 話してください" },
+    qkNoHear: { kinder: "きこえなかったよ。もういちど おすか、もじで いれてね", lower: "きこえませんでした。もういちど おすか、もじで いれてください", upper: "聞こえませんでした。もう一度 おすか、文字で 入れてください" },
+    qkNoName: { kinder: "やることが まだ はいって いないよ", lower: "やることが まだ はいっていません", upper: "やることが まだ 入っていません" },
+    qkNoKid: { kinder: "だれが やるか えらんでね", lower: "だれが やるか えらんでください", upper: "だれが やるか 選んでください" },
+    qkPastAdd: { kinder: "きょうより まえの ひには たせないよ", lower: "きょうより まえの ひには たせません", upper: "今日より 前の日には 足せません" },
+    qkPastEdit: { kinder: "きょうより まえの ひには なおせないよ", lower: "きょうより まえの ひには なおせません", upper: "今日より 前の日には 直せません" },
+    qkFailAdd: { kinder: "たせなかったよ", lower: "たせませんでした", upper: "足せませんでした" },
+    qkFailEdit: { kinder: "なおせなかったよ", lower: "なおせませんでした", upper: "直せませんでした" },
   };
 
   // 文の だんかいには もう1つ "ruby"（漢字に ふりがな。子どもごとの kid.ruby。2026-11-18 テスターの 要望「漢字を 学べるように」）。
@@ -365,6 +379,11 @@
   // おうちの人 向けの 文（設定・かんたん設定・がんばり管理）。ふつうの 漢字かなで、だんかいは ない。Words.adult(key) で よむ
   //   2か所 いじょうで 使う 文から ここに 寄せる（1か所だけの 文は その ファイルに あってよい）
   var ADULT = {
+    // 保存の 結果（admin.js の toast。がんばりチェック・やること）
+    saved: "保存しました",
+    saveFail: "保存できませんでした",
+    unapproved: "取り消しました",
+    taskBack: "やることに戻しました",
     // 毎日の お知らせ（通知。device.js の setNotice が アプリに わたす）
     noticeTitle: "はなまるボード",
     noticeBody: "今日の予定とやること、いっしょに見てみませんか",
@@ -520,8 +539,40 @@
     driveStartNewNote: "今ある控えは、どれも消さずに残します",
     driveStartFromDrive: "Google ドライブから",
     driveStartFromFile: "ファイルから",
-    driveStartBack: "もどる",
+    driveStartBack: "戻る",
     driveStartWait: "Google ドライブにつないでいます…",
+    // データの 読み込み（datafile.js・api.js の import）。拒む とき
+    importNotOurs: "はなまるボードのファイルではありません",
+    importTooBig: "ファイルが大きすぎます（5MB まで）",
+    // Android の アプリの ドライブ（2026-11-27。ネイティブの プラグイン）。ブラウザの 文（driveNote・driveLinked）の かわり
+    driveNoteApp: "記録と設定を、お使いの Google ドライブに控えます。はなまる工房には送りません。機種変更のときも、ここから戻せます。",
+    driveLinkedApp: "Google ドライブとつないでいます。記録が変わると、30分ほどのうちに控えます",
+    driveErrNoGms: "この端末では Google ドライブを使えません（Google の仕組みが入っていない端末です）",
+    // 家の 外から 見る（見るだけ。view.js。2026-11-27）。入口は 設定の「この端末」・ブラウザ版の 入口・FAQ・かんたん設定・使い方の 説明
+    viewTitle: "家の外から見る",
+    viewEntryNote: "ボードがお使いの Google ドライブに置いた写しを、閲覧のみの画面で開きます。ボードとつないだのと同じ Google アカウントだけで見られます。別のアカウントから見る・家の外から記録するのは、はなまるプラスで準備中です。",
+    viewOpen: "閲覧のみの画面を開く",
+    viewLead: "家のボードが Google ドライブに置いた写しを、閲覧のみで開きます。ボードとつないだのと同じ Google アカウントでつないでください。",
+    viewLink: "Google でつなぐ",
+    viewLinkNote: "写しの一覧から、見るボードを選びます",
+    viewStartNote: "写しは、記録が変わってから30分ほどで新しくなります。チェックや記録はできません。この画面を閉じると、見たデータは残りません。",
+    viewUnavailable: "この端末では、家の外から見る画面を使えません。",
+    viewNone: "写しが見つかりませんでした。家のボードの設定「おうちの人」で、Google ドライブとつないでください（同じ Google アカウントで）。",
+    viewPickTitle: "どのボードを見ますか？",
+    viewPickLead: "この Google アカウントのドライブに、写しが{n}つあります。",
+    viewPickOpen: "これを見る",
+    viewPickNewest: "一番新しい",
+    viewTag: "閲覧のみ",
+    viewAt: "{d}の写し",
+    viewReload: "読み直す",
+    viewPick: "ほかの写し",
+    viewClose: "閉じる",
+    viewReloaded: "読み直しました",
+    viewOnlyTap: "この画面は閲覧のみです（チェックや記録は家のボードで）",
+    // ブラウザ版の 入口（drive-start.js）の 下の ボタン・かんたん設定・使い方の 説明（おうちの人へ）
+    viewStartLink: "家の外から見る（閲覧のみ）",
+    viewSetupNote: "家の外から見たいときは、あとで設定の「おうちの人」で Google ドライブとつなぎます（閲覧のみ）。",
+    viewTutorial: "Google ドライブとつなぐと、同じ Google アカウントで、家の外から閲覧のみの画面も開けます（設定の「この端末」）。",
     usageQrGuide: "<b>ブラウザでつなぐ手順</b>① 置いてある端末（Android のアプリ）の設定の「この端末」で「この端末を置いて、別の端末からつなぐ」にすると、QR コードが出ます。<br>" +
       "② この端末のカメラで読み取ると、置いてある端末のページが開き、つながります（同じ Wi-Fi の中だけ）。",
   };

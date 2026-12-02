@@ -12,12 +12,20 @@
   // カメラの 切り欠き（スマホの 上の 帯）。アプリは ページを 帯まで 広げるので、中身を 帯の 分 内側に 寄せる
   //   （MainActivity の getSafeInsets・"board:insets"。CSS の --sa-t など。前は 帯だけ 灰色で ページの 色と ちがった。11-18）
   var safe = { t: 0, r: 0, b: 0, l: 0 };
+  // 上の 帯（見るだけの 画面の「見るだけ・○時の写し」。view.js の setTopBar）の 高さ。切り欠きと 同じく 中身を その 分 下げる。
+  //   --sa-t は 切り欠き＋帯、--sa-t0 は 切り欠きだけ（帯を 置く 位置）
+  var bar = 0;
   function setSafe(v) {
     if (!v) return;
     ["t", "r", "b", "l"].forEach(function (k) {
       safe[k] = Math.max(0, Math.round(+v[k] || 0));
       document.documentElement.style.setProperty("--sa-" + k, safe[k] + "px");
     });
+    applyTop();
+  }
+  function applyTop() {
+    document.documentElement.style.setProperty("--sa-t", (safe.t + bar) + "px");
+    document.documentElement.style.setProperty("--sa-t0", safe.t + "px");
   }
   try { if (window.EchoBoard && window.EchoBoard.getSafeInsets) setSafe(JSON.parse(window.EchoBoard.getSafeInsets())); } catch (e) { /* ない 端末 */ }
 
@@ -35,7 +43,7 @@
     fitWidth = w;
     fitHeight = h;
     w = Math.max(1, w - safe.l - safe.r);
-    h = Math.max(1, h - safe.t - safe.b);
+    h = Math.max(1, h - safe.t - bar - safe.b);
     var portrait = h > w;
     // スマホの 形（2026-11-21。docs/handover/phone-home.md）: 縦に 長い（tall）・横に 長い（wide）ときは ホームの 並びを かえる。
     //   タブレット・.8（960×480 は 2.0）・.9 は 入らない。ブラウザの 帯で 縦横比が かわるので、スマホと わかって いれば それでも 入れる
@@ -54,6 +62,9 @@
     document.body.classList.toggle("portrait", portrait);
     document.body.classList.toggle("tall", tall);
     document.body.classList.toggle("wide", wide);
+    // 組んだ 高さ（--bh）が 低い とき（960×480・スマホの 横）: がんばりカレンダーの もくひょうの はこを 1行に（style.css の body.kv-low）。
+    //   画面の 本当の 高さ（@media）では きめない。1280×720 も 960×540 と 同じ 組み（540）なのに、2段の はこに なって あふれた（2026-11-27）
+    document.body.classList.toggle("kv-low", bh < 520);
     // 同じ 形の 画面が 2つ ある（かんたん設定と ブラウザ版の 入口の .su-board）ので、ぜんぶに かける
     [".board", ".kv-board", ".grv-board", ".tu-board", ".cn-board"].forEach(function (sel) {
       Array.prototype.forEach.call(document.querySelectorAll(sel), function (el) { el.style.zoom = scale; });
@@ -100,6 +111,7 @@
   applyOrientation();
 
   B.ORIENT_KEY = ORIENT_KEY;
+  B.setTopBar = function (px) { bar = Math.max(0, Math.round(+px || 0)); applyTop(); fit(true); };
   B.defaultOrient = defaultOrient;
   B.applyOrientation = applyOrientation;
 

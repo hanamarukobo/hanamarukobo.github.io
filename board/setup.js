@@ -58,7 +58,7 @@
     $("lk-note").hidden = !$("lk-note").textContent;
     if (mode === "pin") {
       answer = lock.pin;
-      $("lk-title").textContent = "おとなの かくにん";
+      $("lk-title").textContent = "おとなの確認";
       $("lk-question").textContent = "4桁の番号";
       renderTyped();
       $("lock").hidden = false;
@@ -79,7 +79,7 @@
       answer = String(p * m);
       q = p + " × " + m + " = ?";
     }
-    $("lk-title").textContent = mode === "reset" ? "鍵の入れなおし" : "おとなの かくにん";
+    $("lk-title").textContent = mode === "reset" ? "鍵の入れなおし" : "おとなの確認";
     $("lk-question").textContent = q;
     renderTyped();
     $("lock").hidden = false;
@@ -157,7 +157,7 @@
   var ORIENT_KEY = "orientation";     // app.js と おなじ
   var step = 0, first = true, saving = false, cur = null, calIds = [], calUrl0 = "", calDevOk = false;
   var place = null, usage = null, power = "dim", names = [], levels = [], rubys = [], kidIds = [], kidColors = [], calPick = null;
-  var tasks = [], taskNames = [], tasksEditable = true, taskYen = "1", yenMixed = false;
+  var tasks = [], taskNames = [], taskImp = [], tasksEditable = true, taskYen = "1", yenMixed = false;
   // おさいふ（"on"/"off"・使う子の 印（名前の 順）・1ポイント＝○円）と 鍵（"none"/"easy"/"pin"）。2026-11-18
   var walletPick = "off", walletChecks = [], walletRate = "", walletRate0 = "", lockPick = "none", lockNow = { type: "none" };
 
@@ -214,6 +214,7 @@
       tasksEditable = easyShaped(tasks);
       var regular = tasks.filter(function (t) { return (t.repeat || {}).type !== "once"; });
       taskNames = EASY_TASKS.map(function (n, i) { return regular[i] ? regular[i].name : first ? n : ""; });
+      taskImp = EASY_TASKS.map(function (n, i) { return !!(regular[i] && regular[i].important); });
       // 1つ できるごとの ポイント（円）。みんな おなじ ときは その 値、ちがう ときは 空（そのまま）
       var yens = regular.map(function (t) { return t.yen; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
       taskYen = !yens.length ? "1" : yens.length === 1 ? String(yens[0]) : "";
@@ -282,9 +283,15 @@
       ? "いまの設定を、ここで選ぶ内容に置きかえます。いまの値が入っているので、変えないところはそのまま進めてください（服装の目安・もくひょうなどは変わりません）。"
       : "置いてある端末の設定（天気の場所・子ども・やること・予定）を、ここで選ぶ内容に置きかえます。いまの値が入っているので、変えないところはそのまま進めてください。";
     $("su-back").hidden = n === 0;
-    $("su-next").textContent = n < list.length - 1 ? "つぎへ" : first ? "はじめる" : "保存する";
+    $("su-next").textContent = n < list.length - 1 ? "次へ" : first ? "始める" : "保存する";
     $("su-error").textContent = "";
-    if (name === "usage") pick("su-place", place);
+    if (name === "usage") {
+      pick("su-place", place);
+      // 家の 外から 見る（2026-11-27）: Google ドライブが 使える 端末だけ 一言（入口は 設定）
+      var view = !!window.Drive && window.Drive.canView();
+      $("su-view-note").hidden = !view;
+      if (view) $("su-view-note").textContent = window.Words.adult("viewSetupNote");
+    }
     if (name === "screen") {
       $("su-sleep").disabled = !Device.canSleep();
       pick("su-power", power);
@@ -337,20 +344,28 @@
     });
     $("su-names").innerHTML = names.map(function (n, i) {
       var c = swatches[i];
-      return '<li><span class="swatch" style="background:' + c + '"></span>' +
-        '<input type="text" maxlength="12" data-i="' + i + '" placeholder="なまえ" aria-label="' + (i + 1) + 'にんめの なまえ">' +
+      // 色の 丸と 名前の 欄を ひとまとめ（.su-name）に。せまい ときは 年齢の めやすが 下の 行に 回り、名前の 欄は 行の 幅いっぱい（style.css）
+      return '<li><span class="su-name"><span class="swatch" style="background:' + c + '"></span>' +
+        '<input type="text" maxlength="12" data-i="' + i + '" placeholder="名前" aria-label="' + (i + 1) + '人目の名前"></span>' +
         // 年齢の めやす。ボードの ことば（ひらがな・漢字）を この子に あわせる
-        '<select data-i="' + i + '" aria-label="ねんれいの めやす">' + window.Words.levelOptions({ level: levels[i], ruby: rubys[i] }) + '</select></li>';
+        '<select data-i="' + i + '" aria-label="年齢の目安">' + window.Words.levelOptions({ level: levels[i], ruby: rubys[i] }) + '</select></li>';
     }).join("");
-    Array.prototype.forEach.call($("su-names").querySelectorAll("input"), function (el, i) { el.value = names[i]; });
-    // 表示できる 子どもの 数（4人。無料も Pro も おなじ）まで 入れたら「＋ ふやす」を 押せなく する
+    Array.prototype.forEach.call($("su-names").querySelectorAll("input"), function (el, i) { el.value = names[i]; fitName(el); });
+    // 表示できる 子どもの 数（4人。無料も Pro も おなじ）まで 入れたら「＋ 追加」を 押せなく する
     var max = window.BoardApi.maxKids || 4, full = names.length >= max;
     $("su-add").disabled = full;
     $("su-free").hidden = !full;
     if (full) $("su-free").textContent = window.Words.t("maxKids", "upper", { n: max });
   }
+  // 名前が 欄に 入りきらない ときだけ、字を 少し 小さく して 全部 見せる（12字。文字を 大きく した スマホで、欄を 行の 幅いっぱいに しても 7字ほどしか 入らない。2026-11-28 テスターの声）
+  function fitName(el) {
+    el.style.fontSize = "";
+    for (var f = 0.95; el.scrollWidth > el.clientWidth && f > 0.5; f -= 0.05) el.style.fontSize = f.toFixed(2) + "em";
+  }
+  function fitNames() { Array.prototype.forEach.call($("su-names").querySelectorAll("input"), fitName); }
+  window.addEventListener("board:fit", function () { if (!$("setup").hidden) fitNames(); });
   // select も input イベントを出すので、名前の欄だけ拾う
-  $("su-names").addEventListener("input", function (ev) { if (ev.target.tagName === "INPUT") names[+ev.target.dataset.i] = ev.target.value; });
+  $("su-names").addEventListener("input", function (ev) { if (ev.target.tagName === "INPUT") { names[+ev.target.dataset.i] = ev.target.value; fitName(ev.target); } });
   $("su-names").addEventListener("change", function (ev) {
     if (ev.target.tagName === "SELECT") {
       var pl = window.Words.parseLevel(ev.target.value);
@@ -367,16 +382,21 @@
     $("su-tasks-fixed").hidden = tasksEditable;
     if (!tasksEditable) return;
     $("su-tasks").innerHTML = taskNames.map(function (n, i) {
-      return '<li><input type="text" maxlength="30" data-i="' + i + '" placeholder="' + EASY_TASKS[i] + '"></li>';
+      // だいじ（2026-11-27）: 行の 右の 小さい 印だけ。ページは ふやさない
+      return '<li><input type="text" maxlength="30" data-i="' + i + '" placeholder="' + EASY_TASKS[i] + '">' +
+        '<label class="su-imp"><input type="checkbox" data-imp="' + i + '"' + (taskImp[i] ? " checked" : "") + '> だいじ</label></li>';
     }).join("");
-    Array.prototype.forEach.call($("su-tasks").querySelectorAll("input"), function (el, i) { el.value = taskNames[i]; });
+    Array.prototype.forEach.call($("su-tasks").querySelectorAll("input[type=text]"), function (el, i) { el.value = taskNames[i]; });
     $("su-yen").value = taskYen;
     // 項目ごとに ちがう 値の ときは「？」。入れると 3つとも その値に なる
     $("su-yen").placeholder = yenMixed ? "？" : "";
     $("su-yen-mixed").hidden = !yenMixed;
     $("su-tasks-note").textContent = "回数や曜日、子どもごとの やることは、あとから設定の「やること」で変えられます。";
   }
-  $("su-tasks").addEventListener("input", function (ev) { taskNames[+ev.target.dataset.i] = ev.target.value; });
+  $("su-tasks").addEventListener("input", function (ev) {
+    if (ev.target.dataset.imp != null) taskImp[+ev.target.dataset.imp] = ev.target.checked;
+    else taskNames[+ev.target.dataset.i] = ev.target.value;
+  });
   $("su-yen").addEventListener("input", function () { taskYen = $("su-yen").value; });
 
   // おさいふ: 使う ときは 使う 子（はじめは みんな）と 1ポイント＝○円
@@ -472,6 +492,7 @@
       if (t.name !== name) delete t.kana;
       t.name = name;
       if (yen !== null) t.yen = yen;
+      if (taskImp[i]) t.important = true; else delete t.important;
       list.push(t);
     });
     return list.concat(once);
@@ -481,10 +502,10 @@
     var rate = walletRate.trim() === "" ? 0 : parseInt(walletRate, 10) || 0;
     var kids = names.map(function (n, i) {
       // おさいふ: 使わない 子は 印を はずす（ごほうびの 金額は のこす）。使う 子は いま めざして いる ごほうびの 金額も 送る（goalYen）
-      //   やり直しで 金額の 欄を さわらなければ、前から 金額の ある 子は その子の 金額の まま（設定で 子どもごとに 変えた 分を そろえない。2026-11-18）
+      //   やり直しで 金額の 欄を さわらなければ、前から おさいふを 使う 子・金額の ある 子は その子の 金額の まま（設定で 子どもごとに 変えた 分を そろえない。2026-11-18。
+      //   yen 0 は お金で ない ごほうびなので、ほかの 子の 金額で 埋めない。2026-11-27。api.js の keepGoalYen）
       var w = { wallet: walletKid(i), ruby: !!rubys[i] };
-      var had = (cur.kids || []).filter(function (k) { return k.id && k.id === kidIds[i]; })[0];
-      if (w.wallet && !(walletRate === walletRate0 && had && Api.goalInfo(cur, had.id, "").item.yen > 0)) w.goalYen = rate;
+      if (w.wallet && !(walletRate === walletRate0 && Api.keepGoalYen(cur, kidIds[i]))) w.goalYen = rate;
       return Object.assign({ name: n.trim(), level: levels[i], id: kidIds[i] }, w);
     });
     if (saving) return;   // つづけて おしても 2回 とうろく しない

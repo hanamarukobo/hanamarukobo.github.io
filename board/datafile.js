@@ -34,8 +34,11 @@
 
   // ファイルから 戻す。中身を たしかめ、置きかえて よいか 聞いてから。戻したら true、やめたら false。
   // 失敗は 理由の 文を もった Error（そのまま 画面に 出せる）
+  var MAX_SIZE = 5 * 1024 * 1024;   // api.js の import と 同じ
+  function say(key, text) { return window.Words ? window.Words.adult(key) : text; }
   function load(file) {
     return new Promise(function (resolve, reject) {
+      if (file && file.size > MAX_SIZE) return reject(new Error(say("importTooBig", "ファイルが大きすぎます（5MB まで）")));
       var reader = new FileReader();
       reader.onload = function () {
         var data;
@@ -54,7 +57,7 @@
   //   from は 確かめの 文の 頭（ドライブなら「11月20日 9:05 に控えた、」）。戻す 前の 状態は バックアップに のこる（api.js の import）
   //   asked: 画面で もう 確かめた（ブラウザ版の 入口で 日時と 件数を 見せて「この控えを戻す」を 押した）ときは 聞きなおさない
   function apply(data, from, asked) {
-    if (!data || !Array.isArray(data.kids) || !data.days || typeof data.days !== "object") return Promise.reject(new Error("はなまるボードのファイルではありません"));
+    if (!data || !Array.isArray(data.kids) || !data.days || typeof data.days !== "object") return Promise.reject(new Error(say("importNotOurs", "はなまるボードのファイルではありません")));
     var days = Object.keys(data.days).length;
     if (!asked && !confirm((from || "") + "子ども " + data.kids.length + "人・記録 " + days + "日ぶんの内容に置き換えます。よろしいですか？")) return Promise.resolve(false);
     return window.BoardApi.post("/api/parent/import", { data: data }).then(function () { return true; }, function (err) {

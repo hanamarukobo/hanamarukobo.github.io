@@ -318,8 +318,17 @@
   });
 
   window.addEventListener("board:photo", function () { renderWeather(); }); // 撮影用に かくす（photo.js）
+  // 見出しの 場所（（せたがやく））は、最高・最低の 札と ならべて 入りきらない ときだけ はぶく（切れた まま 出さない）
+  function fitPlace() {
+    var h = $("weather-title"), pl = h && h.querySelector(".place");
+    if (!pl) return;
+    pl.hidden = false;
+    if (h.scrollWidth > h.clientWidth + 1) pl.hidden = true;
+  }
+  window.addEventListener("resize", fitPlace);
   function renderWeather() {
     B.curSec = "weather";
+    requestAnimationFrame(fitPlace);
     var p = place(), now = new Date(), offset = wxShown();
     var date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset), day = ymd(date);
     // 見出しの 横に 場所（練馬区 など）

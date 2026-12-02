@@ -9,6 +9,7 @@
   "use strict";
 
   if (/[?&]pair=/.test(location.search)) return;
+  if (window.BoardApi && window.BoardApi.view) return;   // 家の 外から 見る（見るだけ）は ボードの 台数に 入れない
   if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) return;   // Android の アプリは 数えない
 
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }

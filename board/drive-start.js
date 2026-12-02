@@ -5,19 +5,23 @@
 //   前の データを 戻す → ドライブから／ファイルから。Google の 決まりで つなぐのは 必須に しない。
 //   選んだ 印は localStorage の drive:start（ブラウザが 消すと 印も 消えて 入口が また 出る。戻す 入口に なるので よい）。
 //   くわしい 設計は docs/handover/web-drive-entry.md
+//   家の 外から 見る（見るだけ。view.js。2026-11-27）: 一覧は 同じ 形で 出し（choose。mode "view"）、選んだら 読むだけ（置きかえない）。
+//   入口の 下に「家の外から見るだけ」（親の iPhone などで ボードの データを 作らずに 見る）。Android の アプリでは 入口を 出さない
 (function () {
   "use strict";
 
   var KEY = "drive:start";
   var $ = function (id) { return document.getElementById(id); };
   var AW = window.Words.adult;
-  // mode: "start"（入口）| "settings"（設定の「ほかの控えから戻す」）。files: 一覧。done: 設定から 開いた ときの 終わりの 知らせ
-  var next = null, busy = false, mode = "start", files = [], sel = null, done = null;
+  // mode: "start"（入口）| "settings"（設定の「ほかの控えから戻す」）| "view"（見るだけの 画面で 写しを 選ぶ）。files: 一覧。
+  //   done: 設定から 開いた ときの 終わりの 知らせ。onView・onViewCancel: 見るだけで 選んだ・やめた
+  var next = null, busy = false, mode = "start", files = [], sel = null, done = null, onView = null, onViewCancel = null;
 
   function chosen() { try { return localStorage.getItem(KEY) || ""; } catch (e) { return ""; } }
   function choose(v) { try { localStorage.setItem(KEY, v); } catch (e) { /* おぼえられなくても すすむ */ } }
   // 入口を 出すか（tutorial.js が はじめての 分かれ道の 前に 聞く）
-  function wanted() { return !!(window.Drive && window.Drive.on()) && window.BoardApi.needsSetup() && !chosen(); }
+  //   アプリ（ドライブは あとから 設定で つなぐ）と 見るだけの 画面では 出さない
+  function wanted() { return !!(window.Drive && window.Drive.on()) && !window.Drive.native() && window.BoardApi.needsSetup() && !chosen(); }
 
   function when(iso) {
     var d = new Date(iso);
@@ -62,6 +66,8 @@
     $("ds-from-drive").textContent = AW("driveStartFromDrive");
     $("ds-from-file").textContent = AW("driveStartFromFile");
     $("ds-back").textContent = AW("driveStartBack");
+    $("ds-view").textContent = AW("viewStartLink");
+    $("ds-view").hidden = !window.Drive.canView();
   }
 
   // then: 入口の あと（いつもの 説明 → かんたん設定）
@@ -132,7 +138,8 @@
   function card(f, i) {
     var c = el("div", "ds-bk" + (f.mine ? " me" : ""));
     var h = el("div", "ds-dev", f.old ? AW("drivePickOld") : f.dev || AW("drivePickOld"));
-    if (f.mine) h.appendChild(el("span", "ds-tag", AW("drivePickHere")));
+    if (mode === "view") { if (f.newest) h.appendChild(el("span", "ds-tag", AW("viewPickNewest"))); }
+    else if (f.mine) h.appendChild(el("span", "ds-tag", AW("drivePickHere")));
     else if (f.pre) h.appendChild(el("span", "ds-tag pre", AW("drivePickPre")));
     c.appendChild(h);
     c.appendChild(kidsLine(f));
@@ -142,9 +149,14 @@
     m.appendChild(document.createTextNode(AW("drivePickAt") + " "));
     m.appendChild(el("b", "", when(f.at)));
     c.appendChild(m);
-    var b = el("button", "small" + (i ? " ghost" : ""), AW("drivePickUse"));
+    var b = el("button", "small" + (i ? " ghost" : ""), AW(mode === "view" ? "viewPickOpen" : "drivePickUse"));
     b.type = "button";
-    b.addEventListener("click", function () { if (!busy) pick(f); });
+    b.addEventListener("click", function () {
+      if (busy) return;
+      if (mode !== "view") return pick(f);
+      close();
+      if (onView) onView(f);
+    });
     c.appendChild(b);
     return c;
   }
@@ -154,7 +166,8 @@
     var box = $("ds-list");
     box.textContent = "";
     list.forEach(function (f, i) { box.appendChild(card(f, i)); });
-    $("ds-pick-lead").textContent = AW("drivePickLead").replace("{n}", list.length);
+    $("ds-pick-title").textContent = AW(mode === "view" ? "viewPickTitle" : "drivePickTitle");
+    $("ds-pick-lead").textContent = AW(mode === "view" ? "viewPickLead" : "drivePickLead").replace("{n}", list.length);
     // 「新しく 始める」は 入口だけ（設定では いまの データを 使いつづける）
     $("ds-new").hidden = mode !== "start";
     $("ds-pick-back").textContent = AW(mode === "start" ? "driveStartBack" : "drivePickCancel");
@@ -242,6 +255,7 @@
     if (busy) return;
     if (mode === "start") step("ds-first");
     else close();
+    if (mode === "view" && onViewCancel) onViewCancel();
   });
   $("ds-cancel").addEventListener("click", function () { if (!busy) showPick(files); });
   $("ds-replace").addEventListener("click", function () { if (!busy) use(); });
@@ -274,5 +288,19 @@
     });
   });
 
-  window.DriveStart = { wanted: wanted, open: open, close: close, pick: pickFrom };
+  // 見るだけの 画面（view.js）: 写しの 一覧から 選ぶ。選んだら onPick(写し)、やめたら onCancel()。置きかえは しない
+  function choose(list, onPick, onCancel) {
+    mode = "view";
+    done = null;
+    onView = onPick || null;
+    onViewCancel = onCancel || null;
+    fill();
+    lock(false);
+    $("drive-start").hidden = false;   // 先に 出す（open と 同じ わけ）
+    showPick(list);
+  }
+  // 入口の「家の外から見るだけ」: この ブラウザに ボードの データを 作らずに、見るだけの 画面へ（印は 残さない。次に 開いても 入口が 出る）
+  $("ds-view").addEventListener("click", function () { if (!busy) window.Drive.openView(); });
+
+  window.DriveStart = { wanted: wanted, open: open, close: close, pick: pickFrom, choose: choose };
 })();

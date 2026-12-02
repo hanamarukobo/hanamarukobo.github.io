@@ -132,12 +132,20 @@
   // 「表示しない」にした子は 記録だけ のこして ボタンを ださない
   function visibleKids() { return state.kids.filter(function (k) { return k.active !== false; }); }
   function colors(id) { return PALETTE[findKid(id).color] || PALETTE.purple; }
+  // 重ねて 出す 画面に その子の 色（--kid・--kid-soft）
+  function paintKid(el, id) {
+    var c = colors(id);
+    el.style.setProperty("--kid", c.main);
+    el.style.setProperty("--kid-soft", c.soft);
+  }
+  // 名前と ちゃん・くん（エスケープ 済みの HTML。ちゃん・くんは 小さく）
+  function nameHtml(k) { return esc(k.name) + (k.honor ? '<small class="honor">' + esc(k.honor) + '</small>' : ""); }
 
   // やることの 値の たんいは ポイント（2026-11-12 に 円を やめた。前の「円」の 数は そのまま ポイントとして よむ）
   function unit(n) { return W("point", { n: n }); }
 
   // 子どもに見せる ことば（words.js）。L は いま かいている ところの だんかい
-  //   トップの ボタン・がんばりカレンダー: その子 / みんなの もくひょう: いちばん小さい子
+  //   トップの ボタン・がんばりカレンダー・できるようになったこと: その子
   var L = "lower";
   function W(key, vars) {
     var parent = (state && state.settings && state.settings.parentName) || "ママ・パパ";
@@ -179,19 +187,16 @@
     return { done: r.done.length, total: r.total, yen: r.yen, flower: r.done.length > 0 };
   }
 
-  function monthStats(kid, now) {
+  // その月の はなまるの 日の 数（月の ポイントと できた 数の 集計は 2026-11-05 に なくした）
+  function monthFlowers(kid, now) {
     // now は その月の どこかの日（カレンダーからは 1日）。かぞえるのは きょう までの 日
-    var month = ymd(now).slice(0, 7), today = ymd(new Date()), yen = 0, flowers = 0, done = 0;
+    var month = ymd(now).slice(0, 7), today = ymd(new Date()), flowers = 0;
     Object.keys(state.days).forEach(function (d) {
       if (d.slice(0, 7) !== month || d > today) return;
       var r = result(d, kid);
-      // できた 数: 「みました」の 日は その ときの けっか、まだの 日は いまの チェック
-      done += r ? r.done : progress(kid, entry(d, kid), d).done;
-      if (!r) return;
-      yen += r.yen;
-      if (r.flower) flowers++;
+      if (r && r.flower) flowers++;
     });
-    return { yen: yen, flowers: flowers, done: done };
+    return flowers;
   }
 
   // はなまるが つづいた日数。きょうが まだなら きのうまでで かぞえる
@@ -331,10 +336,10 @@
         badge = ICON("bell");
         text = p.done ? W("stLeft", { n: p.total - p.done }) : W("stNotYet");
       }
-      return '<button class="' + cls + '" data-kid="' + k.id + '" style="--kid:' + c.main + '">' +
+      return '<button class="' + cls + '" data-kid="' + esc(k.id) + '" style="--kid:' + c.main + '">' +
         '<span class="badge">' + badge + '</span>' +
         (nGrad ? '<span class="title-badge">' + STAIRS + '<b>' + nGrad + '</b></span>' : "") +
-        '<span class="name">' + esc(k.name) + (k.honor ? '<small class="honor">' + esc(k.honor) + '</small>' : "") + '</span>' +
+        '<span class="name">' + nameHtml(k) + '</span>' +
         '<span class="state">' + text + '</span>' +
         todayDone(k.id, e, r, today) +
         goalGauge(goal, "kid-goal") +
@@ -379,8 +384,7 @@
   var gradMap = null;
   function openGradView(kid, hello) {
     gradKid = kid;
-    $("grad-view").style.setProperty("--kid", colors(kid).main);
-    $("grad-view").style.setProperty("--kid-soft", colors(kid).soft);
+    paintKid($("grad-view"), kid);
     $("grad-view").classList.toggle("map", isPro());
     $("grad-view").hidden = false;
     if (isPro()) renderGradMap(hello);
@@ -395,7 +399,7 @@
   }
   function renderGradMap(hello) {
     L = levelOf(gradKid);
-    var k0 = findKid(gradKid), name = esc(k0.name) + (k0.honor ? '<small class="honor">' + esc(k0.honor) + '</small>' : "");
+    var k0 = findKid(gradKid), name = nameHtml(k0);
     var gs = gradsOf(gradKid);
     $("grv-hello").hidden = true;
     $("grv-title").innerHTML = W("gradTitle", { name: name });
@@ -423,7 +427,7 @@
   // 階段: いちばん 新しい ものが 右上。古い ものほど 左下
   function renderGradView(hello) {
     L = levelOf(gradKid);
-    var k0 = findKid(gradKid), name = esc(k0.name) + (k0.honor ? '<small class="honor">' + esc(k0.honor) + '</small>' : "");
+    var k0 = findKid(gradKid), name = nameHtml(k0);
     var gs = gradsOf(gradKid).reverse(), top = Math.min(gs.length - 1, 6);
     $("grv-hello").hidden = !hello;
     if (hello) $("grv-hello").innerHTML = '<b>' + W("gradCongrats") + '</b>' + W("gradNew", { task: gradHtml(hello) });
@@ -458,11 +462,8 @@
   // ---- がんばりカレンダー ----
   function openKidView(kid) {
     openKid = kid;
-    var c = colors(kid);
-    var view = $("kid-view");
-    view.style.setProperty("--kid", c.main);
-    view.style.setProperty("--kid-soft", c.soft);
-    view.hidden = false;
+    paintKid($("kid-view"), kid);
+    $("kid-view").hidden = false;
     renderKidView();
     // 「もう できる」に まとめた あと はじめて ひらいたら おいわい（この 端末で まだ 見せていない、7日 いないの もの）。読みなおした あとで きめる
     load().then(function () {
@@ -471,9 +472,11 @@
       if (hello) openGradView(kid, hello);
     });
   }
+  // 「あたらしい」の はじめの 日（7日 まえ。おいわい・「もう できる」の 中身の あたらしい しるし）
+  function freshFrom() { return ymd(new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)); }
   // まだ この 端末で 見せていない、7日 いないの できるようになったこと（おいわいに だす。見せたら おぼえる）
   function freshGrad(kid) {
-    var from = ymd(new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)), seen = seenGrads();
+    var from = freshFrom(), seen = seenGrads();
     var fresh = gradsOf(kid).filter(function (g) { return g.date >= from && seen.indexOf(g.id) < 0; });
     if (!fresh.length) return null;
     markSeen(fresh.map(function (g) { return g.id; }));
@@ -519,7 +522,7 @@
 
   function renderKidView() {
     var kid = openKid, now = new Date(), today = ymd(now);
-    var k0 = findKid(kid), name = esc(k0.name) + (k0.honor ? '<small class="honor">' + esc(k0.honor) + '</small>' : "");
+    var k0 = findKid(kid), name = nameHtml(k0);
     L = levelOf(kid);
     // 見出しは 名前と［がんばり｜おさいふ］だけ（れんぞくの 札は 2026-11-19 に なくした。カレンダーの 💮 で 見える）
     $("kv-title").innerHTML = name;
@@ -537,7 +540,6 @@
 
     // カレンダー
     var y = viewMonth ? viewMonth.y : now.getFullYear(), mo = viewMonth ? viewMonth.mo : now.getMonth();
-    var past = !!viewMonth;
     $("kv-month").innerHTML = y !== now.getFullYear() ? W("yearMonth", { y: y, m: mo + 1 }) : W("month", { m: mo + 1 });
     $("kv-prev").disabled = y * 12 + mo <= FIRST_MONTH.y * 12 + FIRST_MONTH.mo;
     $("kv-next").disabled = y * 12 + mo > now.getFullYear() * 12 + now.getMonth();
@@ -560,7 +562,7 @@
     }
     $("kv-grid").innerHTML = html;
     // 左の 下: もくひょうの はこ（数字は ここだけ）と、これまでの 合計・その月の はなまる（こうかんの 回数は 出さない。ふりかえりは Pro の レポート）
-    var m = monthStats(kid, new Date(y, mo, 1)), g = goalOf(kid);
+    var flowers = monthFlowers(kid, new Date(y, mo, 1)), g = goalOf(kid);
     // ごほうびが 2つ 以上 ある ときは はこ ごと 押せて、どれを めざすか えらべる（goalPick。2026-11-24）。下の 点の 数で ほかにも ある と わかる
     var many = g.menu.length > 1;
     $("kv-total").innerHTML =
@@ -578,7 +580,7 @@
       (g.waiting ? '<div class="kv-wait"><b>' + W("goalWaitNum", { x: g.waiting }) + '</b><span>' + W("goalWaitText") + '</span></div>' : "") +
       '</div>' +
       '<div class="kv-sums"><span class="yen">' + W("goalTotal", { x: unit(g.total) }) + '</span>' +
-      '<span class="count">' + W("monthFlowers", { m: mo + 1, n: m.flowers }) + '</span></div>';
+      '<span class="count">' + W("monthFlowers", { m: mo + 1, n: flowers }) + '</span></div>';
 
     // きょう、または カレンダーで えらんだ 日の やること（あしたから さきは みるだけ）
     var day = viewDate || today, isToday = day === today, future = day > today;
@@ -609,7 +611,7 @@
         // 週に何回: のこりの 回数。ほかの 日で とどいた 週は「こんしゅう できた」で おせない
         var other = window.BoardApi.weekDone(state, t, kid, day, day), left = t.repeat.n - other - n;
         if (!n && other >= t.repeat.n) {
-          return '<li class="done locked weekdone" data-task="' + t.id + '"><span class="box">' + ICON("hanamaru") + '</span>' +
+          return '<li class="done locked weekdone" data-task="' + esc(t.id) + '"><span class="box">' + ICON("hanamaru") + '</span>' +
             '<span class="name">' + taskHtml(t, kid) + '<span class="once week">' + W("weekDone") + '</span></span>' +
             '<span class="money"></span></li>';
         }
@@ -622,7 +624,7 @@
       }
       if (t.kind === "count") {
         // かいすう: ＋− で かぞえる。ポイントは 1回の ポイント × かいすう
-        return '<li class="count ' + cls + '" data-task="' + t.id + '">' +
+        return '<li class="count ' + cls + '" data-task="' + esc(t.id) + '">' +
           '<span class="name">' + name + '<span class="per">' + unit(yen) + ' × ' + n + ' = ' + unit(yen * n) + '</span></span>' +
           '<span class="stepper">' +
           '<button class="minus" data-delta="-1"' + (!edit || n <= 0 ? " disabled" : "") + '>−</button>' +
@@ -635,7 +637,7 @@
       var started = (e0.starts || []).indexOf(t.id) >= 0;
       if (started) cls += " started";
       var go = isToday && edit && !n && !started ? '<button class="go" data-go="1" aria-label="' + esc(window.Words.plain(W("goBtn"))) + '">' + ICON("streak-fire") + '</button>' : "";
-      return '<li class="' + cls + '" data-task="' + t.id + '">' +
+      return '<li class="' + cls + '" data-task="' + esc(t.id) + '">' +
         '<span class="box">' + (n > 0 ? ICON("hanamaru") : started ? ICON("streak-fire") : "") + '</span>' +
         '<span class="name">' + name + (n > 0 && started ? '<span class="self">' + ICON("streak-fire") + '</span>' : "") + '</span>' +
         go + '<span class="money">' + unit(yen) + '</span>' +
@@ -722,7 +724,7 @@
       '<h3>' + W("goalPickTitle") + '</h3><p class="gp-sub">' + ICON("point-star") + ' ' + W("goalPickSub", { x: g.progress }) + '</p>' +
       '<ul class="gp-list">' + g.menu.map(function (it) {
         var one = Object.assign({}, g, { size: it.size, reached: it.reached, waiting: 0, item: { icon: "goal-flag" } });
-        return '<li><button class="gp-item' + (it.id === g.pick ? " cur" : "") + (it.reached ? " gold" : "") + '" data-pick="' + it.id + '">' + ICON(it.icon) +
+        return '<li><button class="gp-item' + (it.id === g.pick ? " cur" : "") + (it.reached ? " gold" : "") + '" data-pick="' + esc(it.id) + '">' + ICON(it.icon) +
           '<span class="gp-mid"><span class="gp-name"><span>' + goalName(it) + '</span><small>' + ICON("point-star") + ' ' + it.size + '</small></span>' +
           goalGauge(one, "kv-gauge") + '</span>' + (it.id === g.pick ? '<span class="gp-now">' + W("goalNow") + '</span>' : "") + '</button></li>';
       }).join("") + '</ul><button class="gp-close">' + W("goalPickClose") + '</button></div>';
@@ -841,10 +843,8 @@
   var bundleId = null;
   function openBundle(id) {
     bundleId = id;
-    var v = $("bundle-view");
-    v.style.setProperty("--kid", colors(openKid).main);
-    v.style.setProperty("--kid-soft", colors(openKid).soft);
-    v.hidden = false;
+    paintKid($("bundle-view"), openKid);
+    $("bundle-view").hidden = false;
     renderBundle();
   }
   function closeBundle() { bundleId = null; $("bundle-view").hidden = true; }
@@ -853,8 +853,8 @@
     var b = (state.tasks || []).filter(function (t) { return t.id === bundleId; })[0];
     if (!b || !kid) return closeBundle();
     L = levelOf(kid);
-    var k0 = findKid(kid), name = esc(k0.name) + (k0.honor ? '<small class="honor">' + esc(k0.honor) + '</small>' : "");
-    var from = ymd(new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)), since = {};
+    var k0 = findKid(kid), name = nameHtml(k0);
+    var from = freshFrom(), since = {};
     gradsOf(kid).forEach(function (g) { since[g.taskId] = g.date; });
     var items = window.BoardApi.bundleItems(state.tasks, kid, day);
     var fresh = items.some(function (t) { return since[t.id] >= from; });
@@ -882,6 +882,11 @@
   $("bundle-view").addEventListener("click", function (ev) { if (ev.target === $("bundle-view")) closeBundle(); });
 
   // ---- 「1回だけ」の やることを その場で たす（おうちの人。親モードの鍵の あと） ----
+  // 窓の ことばの だんかい: ひらいた 子の もの（子どもの 画面から ひらく。いなければ いちばん 小さい子）
+  function QW(key, vars, plain) {
+    var lvl = openKid ? levelOf(openKid) : boardLevel();
+    return plain ? window.Words.text(key, lvl, vars) : window.Words.t(key, lvl, vars);
+  }
   var quickKids = [], quickDate = "", quickEdit = null;   // quickEdit: なおしている 1回だけの id（たす ときは null）
 
   function addDays(n) { var d = new Date(); d.setDate(d.getDate() + n); return ymd(d); }
@@ -897,6 +902,7 @@
   });
 
   function openQuick() {
+    if (!state) return;   // 読み込みの前に 押されても 落ちない
     quickKids = openKid ? [openKid] : [];
     // 見て いる 日（さきの 日を えらんで いれば その 日）
     quickDate = viewDate && viewDate > addDays(0) ? viewDate : addDays(0);
@@ -918,7 +924,7 @@
 
   function renderQuick() {
     $("qk-kids").innerHTML = visibleKids().map(function (k) {
-      return '<button data-kid="' + k.id + '" class="' + (quickKids.indexOf(k.id) >= 0 ? "on" : "") +
+      return '<button data-kid="' + esc(k.id) + '" class="' + (quickKids.indexOf(k.id) >= 0 ? "on" : "") +
         '" style="--kid:' + colors(k.id).main + '">' + esc(k.name) + '</button>';
     }).join("");
     Array.prototype.forEach.call($("qk-when").querySelectorAll("button"), function (b) {
@@ -931,10 +937,10 @@
     $("qk-list").innerHTML = list.map(function (t) {
       var who = t.kids ? t.kids.map(function (id) { return findKid(id).name; }).join("・") : "みんな";
       // 押すと 左の 欄に よみこんで なおせる。✕ で けす
-      return '<li' + (t.id === quickEdit ? ' class="editing"' : "") + '><span class="when" data-edit="' + t.id + '">' + md(t.repeat.date) +
-        '</span><span class="what" data-edit="' + t.id + '">' + esc(t.name) +
+      return '<li' + (t.id === quickEdit ? ' class="editing"' : "") + '><span class="when" data-edit="' + esc(t.id) + '">' + md(t.repeat.date) +
+        '</span><span class="what" data-edit="' + esc(t.id) + '">' + esc(t.name) +
         '<small>' + esc(who) + ' ・ ' + esc(unit(t.yen)) + '</small></span>' +
-        '<button data-remove="' + t.id + '" aria-label="けす">✕</button></li>';
+        '<button data-remove="' + esc(t.id) + '" aria-label="けす">✕</button></li>';
     }).join("");
     // これからの 1回だけが ない ときは 右の 欄ごと 出さない
     $("qk-side").hidden = !list.length;
@@ -960,8 +966,8 @@
   // たす ⇔ なおす の きりかえ（見出し・ボタン・「あたらしく たす」）
   function setQuickEdit(id) {
     quickEdit = id;
-    $("qk-title").textContent = id ? "1回だけの やることを なおす" : "1回だけの やることを たす";
-    $("qk-ok").textContent = id ? "なおす" : "たす";
+    $("qk-title").innerHTML = QW(id ? "qkTitleEdit" : "qkTitleAdd");
+    $("qk-ok").innerHTML = QW(id ? "qkOkEdit" : "qkOkAdd");
     $("qk-new").hidden = !id;
     window.Board.fitLine($("qk-title"));
   }
@@ -988,14 +994,14 @@
   $("qk-new").addEventListener("click", function () { openQuick(); });
   $("qk-voice").addEventListener("click", function () {
     $("qk-voice").classList.add("on");
-    window.EchoBoard.startVoice("やることを はなしてください");
+    window.EchoBoard.startVoice(QW("qkVoice", null, true));
   });
   window.addEventListener("board:voice", function (ev) {
     $("qk-voice").classList.remove("on");
     var text = String(ev.detail || "").trim();
     if ($("quick").hidden) return;
     // 聞きとれなかった・とちゅうで やめた ときも だまらずに しらせる（11-18。前は 何も おきず「すすまない」に 見えた）
-    if (!text) { $("qk-error").textContent = "きこえませんでした。もういちど おすか、もじで いれてください"; return; }
+    if (!text) { $("qk-error").innerHTML = QW("qkNoHear"); return; }
     $("qk-name").value = text.slice(0, 30);
     $("qk-name").classList.remove("need");
     $("qk-error").textContent = "";
@@ -1004,19 +1010,19 @@
   $("qk-ok").addEventListener("click", function () {
     var name = $("qk-name").value.trim();
     if (!name) {
-      $("qk-error").textContent = "やることが まだ はいっていません";
+      $("qk-error").innerHTML = QW("qkNoName");
       $("qk-name").classList.add("need");
       $("qk-name").focus();
       return;
     }
-    if (!quickKids.length) { $("qk-error").textContent = "だれが やるか えらんでください"; return; }
-    if (quickDate < ymd(new Date())) { $("qk-error").textContent = "きょうより まえの 日には " + (quickEdit ? "できません" : "たせません"); return; }
+    if (!quickKids.length) { $("qk-error").innerHTML = QW("qkNoKid"); return; }
+    if (quickDate < ymd(new Date())) { $("qk-error").innerHTML = QW(quickEdit ? "qkPastEdit" : "qkPastAdd"); return; }
     var body = { name: name, kids: quickKids, date: quickDate, yen: parseInt($("qk-yen").value, 10) || 0 };
     if (quickEdit) body.id = quickEdit;
     window.BoardApi.post("/api/board/task", quickEdit ? { edit: body } : { add: body }).then(function () {
       $("quick").hidden = true;
       return load();
-    }).catch(function (e) { $("qk-error").textContent = (quickEdit ? "なおせませんでした" : "たせませんでした") + "（" + e.message + "）"; });
+    }).catch(function (e) { $("qk-error").innerHTML = QW(quickEdit ? "qkFailEdit" : "qkFailAdd") + "（" + esc(e.message) + "）"; });
   });
 
   function confetti(target) {

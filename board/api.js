@@ -14,6 +14,11 @@
   // 2台連携: おうちの人の スマホ（アプリ）が 置いた端末に つないで いるとき。データは 置いた端末に ある
   var REMOTE_KEY = "remote:board";
   var REMOTE = LOCAL && !!remoteConf();
+  // 家の 外から 見る（見るだけ。…?view=1。view.js。2026-11-27）: データは Google ドライブの 写しを メモリに 持つだけ。
+  //   この 端末の データ（localStorage）は 読まない・書かない。書く 操作は「見るだけです」で 断る（控えから 戻すと 家の ボードと ずれる）
+  var VIEW = /[?&]view=1(&|$)/.test(location.search || "");
+  var viewData = null;
+  function viewOnly() { return httpError(403, window.Words ? window.Words.adult("viewOnlyTap") : "この画面は閲覧のみです"); }
   // ブラウザで 置いた端末を ひらくとき（…/?pair=番号）の つなぐための番号。
   // アドレスにも のこす（履歴・ブックマーク・開きなおし・ブラウザの保存が きえる ときでも つながるように）。
   // がんばり管理（iframe）は 親の ページの アドレスから よむ
@@ -75,7 +80,7 @@
     //   { 子の id: { wants: [{id, name, price}], log: [{id, date, amount, pocket, what, by, pair}] } }
     //   amount は 入ると プラス・出ると マイナス。pocket は "wallet"（おさいふ）か "kept"（ちょきん。2026-11-18 に「あずけてる」から 名前を かえた）。
     //   by は "kid"（本人が 書いた）か "parent"。pair は おさいふと ちょきんの 間で うつした ときの 2つの 行を つなぐ（けす ときは いっしょに）。
-    //   goal は もくひょうの「こうかんした」で 入れた 行（kid.walletRate = 1ポイント の 円。0・なしは 聞かない。2026-11-18）
+    //   goal は もくひょうの「こうかんした」で 入れた 行（金額は ごほうびの yen。2026-11-24 までは kid.walletRate）
     wallets: {},
     settings: {
       weekStart: 0,
@@ -92,11 +97,16 @@
 
   function copy(v) { return JSON.parse(JSON.stringify(v)); }
   function pad(n) { return (n < 10 ? "0" : "") + n; }
-  function today() {
-    var d = new Date();
-    return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
-  }
+  // 日付 ⇔ "YYYY-MM-DD"（この 端末の 時刻で）
+  function ymd(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function dateOf(s) { return new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)); }
+  function today() { return ymd(new Date()); }
   function uid(prefix) { return prefix + Math.random().toString(16).slice(2, 10); }
+  // データの 中の id の 形（2026-11-27。読み込んだ ファイル・送られた やることの id が そのまま 画面の 属性に 入って いた）。
+  //   合わない id は 読み込み・保存して ある データを 読む とき（tidyIds）と やることの ルート（normTask）で つけなおす
+  var ID_RE = /^[A-Za-z0-9_-]{1,40}$/, GOAL_ID_RE = /^g[\w-]{1,16}$/;
+  function okId(v) { return typeof v === "string" && ID_RE.test(v) && !(v in Object.prototype); }   // constructor・__proto__ なども だめ
+  function isObj(v) { return !!v && typeof v === "object" && !Array.isArray(v); }
   function isDate(v) { return typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v); }
   function int(v, d) { var n = parseInt(v, 10); return isNaN(n) ? d : n; }
 
@@ -136,22 +146,29 @@
   function load() {
     restoreFromFile();
     var raw = storageGet(KEY), data = raw ? JSON.parse(raw) : copy(DEFAULT_DATA);
+    // うつしかえたら すぐ 保存する（つけなおした id が 読むたびに かわらないように）
+    if (fill(data) && raw) storageSet(KEY, JSON.stringify(data));
+    // 上げた あと はじめて 開いた ときも 控えの ファイルを つくる（さわらない 日が あっても 控えが あるように）
+    if (raw && !fileSaved) saveFile(storageGet(KEY));
+    return data;
+  }
+  // 足りない 項目を 入れ、前の 版の 形を 今の 形に うつす（うつしたら true）。見るだけの 写し（viewSet）も 同じ 形に そろえる。
+  //   形と id も ととのえる（tidyShape・tidyIds。ドライブから 読む 写しも 細工されうるので 通す）
+  function fill(data) {
+    var tidied = tidyShape(data);
     Object.keys(DEFAULT_DATA).forEach(function (k) { if (!(k in data)) data[k] = copy(DEFAULT_DATA[k]); });
     Object.keys(DEFAULT_DATA.settings).forEach(function (k) { if (!(k in data.settings)) data.settings[k] = copy(DEFAULT_DATA.settings[k]); });
     data.kids.forEach(function (k, i) {
       if (!k.color) k.color = COLORS[i % COLORS.length];
       if (k.active === undefined) k.active = true;
     });
-    // うつしかえたら すぐ 保存する（つけなおした id が 読むたびに かわらないように）
     var moved = migrateTasks(data);
+    if (tidyIds(data) || tidied) moved = true;
     if (migrateBundles(data)) moved = true;
     if (migrateGoals(data)) moved = true;
     if (sameWords(data.settings)) moved = true;
     if (markStarted(data)) moved = true;
-    if (moved && raw) storageSet(KEY, JSON.stringify(data));
-    // 上げた あと はじめて 開いた ときも 控えの ファイルを つくる（さわらない 日が あっても 控えが あるように）
-    if (raw && !fileSaved) saveFile(storageGet(KEY));
-    return data;
+    return moved;
   }
 
   // みんなで 見る ところ（時計・天気・予定）の 文字は 1つに する（2026-11-18。前は 3つ べつべつに 選べた）。
@@ -270,6 +287,148 @@
     return true;
   }
 
+  // 読み込む ファイル・保存して ある データの 形を ととのえる（2026-11-27。子どもの 中身が null などで 描画が 落ちて ボードが 出なく なった）。
+  //   配列で ない・中身が null の ものは 落とす か 空に する。前の 版の ふつうの データは かわらない。かえたら true
+  function tidyShape(data) {
+    var n = 0;
+    function list(v) {
+      if (!Array.isArray(v)) { n++; return []; }
+      var a = v.filter(isObj);
+      if (a.length !== v.length) n++;
+      return a;
+    }
+    function text(o, k) { if (k in o && typeof o[k] !== "string") { o[k] = o[k] == null ? "" : String(o[k]); n++; } }
+    data.kids = list(data.kids);
+    data.kids.forEach(function (k) {
+      text(k, "name");
+      if ("goal" in k && !isObj(k.goal)) { delete k.goal; n++; }
+    });
+    if (Array.isArray(data.tasks)) {
+      data.tasks = list(data.tasks);
+      data.tasks.forEach(function (t) {
+        text(t, "name");
+        if ("repeat" in t && !isObj(t.repeat)) { t.repeat = { type: "daily" }; n++; }
+        if (t.repeat && t.repeat.type === "weekly" && !Array.isArray(t.repeat.days)) { t.repeat.days = []; n++; }
+        if (t.kids != null && !Array.isArray(t.kids)) { t.kids = null; n++; }
+      });
+    } else if (isObj(data.tasks)) {   // 前の 版の 子どもごとの やること（migrateTasks が うつす）
+      Object.keys(data.tasks).forEach(function (kid) {
+        if (Array.isArray(data.tasks[kid])) data.tasks[kid] = list(data.tasks[kid]);
+        else { delete data.tasks[kid]; n++; }
+      });
+    } else if ("tasks" in data) { delete data.tasks; n++; }
+    if (!isObj(data.days)) { data.days = {}; n++; }
+    Object.keys(data.days).forEach(function (d) {
+      var day = data.days[d];
+      if (!isDate(d) || !isObj(day)) { delete data.days[d]; n++; return; }
+      Object.keys(day).forEach(function (kid) {
+        var e = day[kid];
+        if (!isObj(e)) { delete day[kid]; n++; return; }
+        if ("checks" in e && !Array.isArray(e.checks)) { e.checks = []; n++; }
+        if ("starts" in e && !Array.isArray(e.starts)) { e.starts = []; n++; }
+        if ("counts" in e && !isObj(e.counts)) { e.counts = {}; n++; }
+        if ("result" in e && !(isObj(e.result) && Array.isArray(e.result.done))) { delete e.result; n++; }
+        else if (e.result) e.result.done = list(e.result.done);
+      });
+    });
+    if ("graduations" in data) data.graduations = list(data.graduations);
+    if ("wallets" in data && !isObj(data.wallets)) { data.wallets = {}; n++; }
+    Object.keys(data.wallets || {}).forEach(function (kid) {
+      var w = data.wallets[kid];
+      if (!isObj(w)) { delete data.wallets[kid]; n++; return; }
+      if ("wants" in w) w.wants = list(w.wants);
+      if ("log" in w) w.log = list(w.log);
+    });
+    if ("settings" in data && !isObj(data.settings)) { data.settings = {}; n++; }
+    return n > 0;
+  }
+
+  // id を 形（ID_RE）に そろえる。合わない id は つけなおし、ほかから 指して いる ところ（やることの だれ・記録・
+  //   できるようになったこと・おさいふ・ごほうびの pick と 交換の 記録）も あわせる。前の 版の ふつうの id（t…・k…・g… など）は そのまま。
+  //   どこも 指して いない 形の ちがう id（記録の チェックなど）は 落とす。tidyShape・migrateTasks の あとに 呼ぶ。かえたら true
+  function tidyIds(data) {
+    var n = 0, kidTo = Object.create(null), taskTo = Object.create(null), rowTo = Object.create(null);
+    function to(map, v) { return v != null && String(v) in map ? map[String(v)] : v; }
+    function swap(o, key, map) { var v = o[key], nv = to(map, v); if (nv !== v) { o[key] = nv; n++; } }
+    // map が あれば 同じ 古い id は 同じ 新しい id に する（ほかから 指して いる ところを あわせる）
+    function renew(o, key, prefix, map, re) {
+      var v = o[key];
+      if (re ? typeof v === "string" && re.test(v) : okId(v)) return;
+      var nu = map && v != null && String(v) in map ? map[String(v)] : uid(prefix);
+      if (map && v != null) map[String(v)] = nu;
+      o[key] = nu;
+      n++;
+    }
+    function ids(list, map) {
+      var out = [];
+      list.forEach(function (v) { var nv = to(map, v); if (nv !== v) n++; if (okId(nv)) out.push(nv); else n++; });
+      return out;
+    }
+    function rekey(o, map) {
+      var out = {};
+      Object.keys(o).forEach(function (k) { var nk = to(map, k); if (nk !== k) n++; if (okId(nk)) out[nk] = o[k]; else n++; });
+      return out;
+    }
+    data.kids.forEach(function (k) { renew(k, "id", "k", kidTo); });
+    var tasks = Array.isArray(data.tasks) ? data.tasks : [];
+    tasks.forEach(function (t) {
+      renew(t, "id", "t", taskTo);
+      if (Array.isArray(t.kids)) t.kids = ids(t.kids, kidTo);
+      if (isObj(t.yenByKid)) t.yenByKid = rekey(t.yenByKid, kidTo);
+      if (isObj(t.grad)) t.grad = rekey(t.grad, kidTo);
+    });
+    Object.keys(data.days).forEach(function (d) {
+      var day = data.days[d];
+      Object.keys(day).forEach(function (kid) {
+        var nk = to(kidTo, kid), e = day[kid];
+        if (nk !== kid) { delete day[kid]; day[nk] = e; n++; } else if (!okId(kid)) { delete day[kid]; n++; return; }
+        if (Array.isArray(e.checks)) e.checks = ids(e.checks, taskTo);
+        if (Array.isArray(e.starts)) e.starts = ids(e.starts, taskTo);
+        if (isObj(e.counts)) e.counts = rekey(e.counts, taskTo);
+        if (e.result) e.result.done.forEach(function (x) { if ("id" in x) { swap(x, "id", taskTo); if (!okId(x.id)) { delete x.id; n++; } } });
+      });
+    });
+    if (Array.isArray(data.graduations)) {
+      data.graduations = data.graduations.filter(function (g) {
+        renew(g, "id", "gr");
+        swap(g, "kid", kidTo);
+        if ("taskId" in g) { swap(g, "taskId", taskTo); if (!okId(g.taskId)) { delete g.taskId; n++; } }
+        if (okId(g.kid)) return true;
+        n++;
+        return false;
+      });
+    }
+    var wallets = isObj(data.wallets) ? data.wallets : {};
+    Object.keys(wallets).forEach(function (kid) {
+      var nk = to(kidTo, kid), w = wallets[kid];
+      if (nk !== kid) { delete wallets[kid]; wallets[nk] = w; n++; } else if (!okId(kid)) { delete wallets[kid]; n++; return; }
+      var pairTo = Object.create(null);
+      rowTo[nk] = Object.create(null);
+      (Array.isArray(w.wants) ? w.wants : []).forEach(function (h) { renew(h, "id", "h"); });
+      (Array.isArray(w.log) ? w.log : []).forEach(function (r) {
+        renew(r, "id", "w", rowTo[nk]);
+        if (r.pair != null) renew(r, "pair", "p", pairTo);
+      });
+    });
+    // ごほうびの メニュー（id は g…）・えらんで いる もの（pick）・こうかんの 記録（item・おさいふの 行）
+    data.kids.forEach(function (k) {
+      var g = k.goal, menuTo = Object.create(null);
+      if (!isObj(g)) return;
+      if (Array.isArray(g.menu)) {
+        var menu = g.menu.filter(isObj);
+        if (menu.length !== g.menu.length) { g.menu = menu; n++; }
+        g.menu.forEach(function (m) { renew(m, "id", "g", menuTo, GOAL_ID_RE); });
+      }
+      if ("pick" in g) { swap(g, "pick", menuTo); if (!(typeof g.pick === "string" && GOAL_ID_RE.test(g.pick))) { delete g.pick; n++; } }
+      (Array.isArray(g.log) ? g.log : []).forEach(function (x) {
+        if (!isObj(x)) return;
+        if ("item" in x) swap(x, "item", menuTo);
+        if ("walletRow" in x && rowTo[k.id]) swap(x, "walletRow", rowTo[k.id]);
+      });
+    });
+    return n > 0;
+  }
+
   // 日ごとの 控え。アプリでは アプリの ファイル（files/snapshots。30日ぶん。MainActivity の saveSnapshot）、
   //   ブラウザでは localStorage（7日ぶん）。ファイルに 書けたら localStorage の 前の 控えは けす（上限 約5MB を 食わないように）
   var SNAP_DAY = "ganbari:snap-day";
@@ -318,7 +477,7 @@
 
   // ---- 決まり（だれに・いつ 出るか・数え方）----
   // その日に その子に 出る やること（ボード・管理ページも これを つかう）
-  function weekday(date) { return new Date(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10)).getDay(); }
+  function weekday(date) { return dateOf(date).getDay(); }
   function taskOn(t, kid, date) {
     if (!t.active || (t.kids && t.kids.indexOf(kid) < 0) || graduatedOn(t, kid, date)) return false;
     var r = t.repeat || { type: "daily" };
@@ -333,10 +492,10 @@
   function perWeek(t) { return !!t.repeat && t.repeat.type === "perweek"; }
   function required(t, e) { return !perWeek(t) || taskCount(t, e) > 0; }
   function weekDates(date, weekStart) {
-    var d = new Date(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10)), out = [];
+    var d = dateOf(date), out = [];
     d.setDate(d.getDate() - ((d.getDay() - (weekStart === 1 ? 1 : 0) + 7) % 7));
     for (var i = 0; i < 7; i++) {
-      out.push(d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()));
+      out.push(ymd(d));
       d.setDate(d.getDate() + 1);
     }
     return out;
@@ -383,8 +542,9 @@
     var ws = (data.settings || {}).weekStart === 1 ? 1 : 0, start = weekDates(day, ws)[0], ok = 0, weeks = 0;
     var need = Math.max(2, Math.ceil(GRAD_MIN / t.repeat.n));
     for (var i = 1; i <= need; i++) {
-      var d = new Date(+start.slice(0, 4), +start.slice(5, 7) - 1, +start.slice(8, 10) - 7 * i);
-      var dates = weekDates(d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()), ws);
+      var d = dateOf(start);
+      d.setDate(d.getDate() - 7 * i);
+      var dates = weekDates(ymd(d), ws);
       if (!dates.some(function (x) { return taskOn(t, kid, x); })) continue;
       weeks++;
       var n = dates.filter(function (x) {
@@ -397,10 +557,10 @@
   }
   function gradStats(data, t, kid, day) {
     if (perWeek(t)) return gradWeeks(data, t, kid, day);
-    var d = new Date(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10)), done = 0, sched = 0;
+    var d = dateOf(day), done = 0, sched = 0;
     for (var i = 0; i < GRAD_MAX_DAYS; i++) {
       if (i >= GRAD_DAYS && i % 7 === 0 && sched >= GRAD_SCHED) break;   // 2週間 みて、たりなければ 1週ずつ
-      var key = d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+      var key = ymd(d);
       d.setDate(d.getDate() - 1);
       if (!taskOn(t, kid, key)) continue;
       sched++;
@@ -428,7 +588,7 @@
     }
     var kids = Array.isArray(t.kids) ? t.kids.filter(function (k) { return kidIds.indexOf(k) >= 0; }) : [];
     var task = {
-      id: t.id || uid("t"),
+      id: okId(t.id) ? t.id : uid("t"),
       name: name,
       kind: t.kind === "count" && repeat.type !== "perweek" ? "count" : "check",   // 週に何回は チェックだけ
       yen: Math.max(0, int(t.yen, 0)),
@@ -458,6 +618,12 @@
     return task;
   }
   function knownKid(data, kid) { return data.kids.some(function (k) { return k.id === kid; }); }
+  // その子（いなければ 400）
+  function kidOf(data, kid) {
+    var k = data.kids.filter(function (x) { return x.id === kid; })[0];
+    if (!k) throw httpError(400, "unknown kid");
+    return k;
+  }
   function dayEntry(data, date, kid) {
     data.days[date] = data.days[date] || {};
     var e = data.days[date][kid] = data.days[date][kid] || { checks: [], approved: false };
@@ -675,7 +841,7 @@
           wallet: "wallet" in k ? !!k.wallet : !!(known[k.id] && known[k.id].wallet),
           // 漢字に ふりがな（文の だんかい。年齢の めやすとは べつ。送らなければ 前の まま。2026-11-18）
           ruby: "ruby" in k ? !!k.ruby : !!(known[k.id] && known[k.id].ruby),
-          // 1ポイント＝○円（こうかんした ときに おさいふに 入れるかを 聞く。0 は 聞かない）
+          // 前の 版の 1ポイント＝○円（2026-11-24 から ごほうびの yen に うつした。前の 版に もどしても 動くように のこす）
           walletRate: "walletRate" in k ? Math.max(0, Math.min(MAX_RATE, int(k.walletRate, 0))) : (known[k.id] && known[k.id].walletRate) || 0,
         });
         // もくひょうは /api/parent/goal で かえる。ここでは 前の 値を のこす
@@ -768,9 +934,7 @@
     //   menu: ごほうびの メニューを まるごと かえる（1〜6つ。えらんで いた ものが なくなったら 1つめ）。
     //   size・yen: いま えらんで いる ごほうびの 大きさ・金額だけ かえる（前の 版の 設定画面・かんたん設定から）
     "/api/parent/goal": function (data, req) {
-      var k = data.kids.filter(function (x) { return x.id === req.kid; })[0];
-      if (!k) throw httpError(400, "unknown kid");
-      var g = goalOf(k);
+      var k = kidOf(data, req.kid), g = goalOf(k);
       function sizeOk(v) {
         var size = int(v, 0);
         if (size < 1 || size > MAX_GOAL) throw httpError(400, "もくひょうは 1〜" + MAX_GOAL + " の数字で入れてください");
@@ -796,9 +960,7 @@
     },
     // どの ごほうびを めざすか（子ども。たまった ぶんは かわらない）
     "/api/kid/goal-pick": function (data, req) {
-      var k = data.kids.filter(function (x) { return x.id === req.kid; })[0];
-      if (!k) throw httpError(400, "unknown kid");
-      var g = goalOf(k);
+      var k = kidOf(data, req.kid), g = goalOf(k);
       if (!g.menu.some(function (m) { return m.id === req.pick; })) throw httpError(400, "unknown goal");
       g.pick = req.pick;
       g.size = goalPicked(g).size;
@@ -806,12 +968,10 @@
     },
     // こうかんした（おうちの人）: とどいて いれば 1回分 へらす。取り消しは ない（2026-11-18。まぎらわしいので なくした。
     //   ずれたら おうちで おさいふの 記録などで 合わせる）。
-    //   toWallet（円）が あれば おさいふにも 入れる（おさいふを 使う 子だけ。金額は 画面で 1ポイント＝○円 から 出して、
+    //   toWallet（円）が あれば おさいふにも 入れる（おさいふを 使う 子だけ。金額は 画面で ごほうびの yen から 出して、
     //   おうちの人が 直せる。入れない ことも できる。自動では 入れない。2026-11-18）
     "/api/parent/goal-exchange": function (data, req) {
-      var k = data.kids.filter(function (x) { return x.id === req.kid; })[0];
-      if (!k) throw httpError(400, "unknown kid");
-      var g = goalOf(k);
+      var k = kidOf(data, req.kid), g = goalOf(k);
       if (!goalInfo(data, k.id, today()).reached) throw httpError(409, "まだ もくひょうに とどいて いません");
       var entry = { date: today(), size: g.size, item: g.pick };
       if (req.toWallet != null) {
@@ -826,7 +986,6 @@
   };
   // まとめる: ひとつずつの やることから はずして その子の 「もう できる」に 入れ、「できるようになったこと」に のこす（きめるのは おうちの人）。
   //   「もう できる」の ポイントは、まとめた やることの ぶんを たす（おうちの人が あとで かえられる）
-  var MAX_NOTE = 100;
   function gradTask(data, req) {
     if (!knownKid(data, req.kid)) throw httpError(400, "unknown kid");
     var t = data.tasks.filter(function (x) { return x.id === req.taskId; })[0];
@@ -852,7 +1011,7 @@
     if (e && ((e.checks || []).indexOf(t.id) >= 0 || int((e.counts || {})[t.id], 0) > 0)) {
       e.checks = e.checks.filter(function (id) { return id !== t.id && id !== b.id; }).concat([b.id]);
     }
-    var g = { id: uid("gr"), kid: req.kid, taskId: t.id, name: t.name, date: day, note: String(req.note || "").trim().slice(0, MAX_NOTE) };
+    var g = { id: uid("gr"), kid: req.kid, taskId: t.id, name: t.name, date: day };
     if (t.kana) g.kana = t.kana;
     data.graduations.push(g);
   };
@@ -868,6 +1027,7 @@
   };
   // おうちの人の コメント（Pro。あとから いつでも かえられる。子どもの 段の 地図に 出る）。
   //   note は 前の 版の 子どもの 感想（2026-11-05 から 聞かない。データには のこすが どこにも 出さない）
+  var MAX_NOTE = 100;
   routes["/api/parent/graduation-comment"] = function (data, req) {
     var g = data.graduations.filter(function (x) { return x.id === req.id; })[0];
     if (!g) throw httpError(400, "unknown graduation");
@@ -954,23 +1114,33 @@
     w.log = w.log.filter(function (x) { return x !== r && !(r.pair && x.pair === r.pair); });
   };
 
-  // 書き出したファイルから まるごと戻す。戻す前の状態は バックアップに のこす
+  // 書き出したファイルから まるごと戻す。戻す前の状態は バックアップに のこす。
+  //   大きさは 5MB まで（datafile.js も 読む 前に 見る）。形と id は ととのえてから 入れる（tidyShape・tidyIds。2026-11-27）
+  var MAX_IMPORT = 5 * 1024 * 1024;
+  function adultText(key, text) { return window.Words ? window.Words.adult(key) : text; }
   routes["/api/parent/import"] = function (data, req) {
     var d = req.data;
-    if (!d || !Array.isArray(d.kids) || !d.days || typeof d.days !== "object") {
-      throw httpError(400, "はなまるボードのファイルではありません");
+    if (!isObj(d) || !Array.isArray(d.kids) || !isObj(d.days)) {
+      throw httpError(400, adultText("importNotOurs", "はなまるボードのファイルではありません"));
     }
+    if (JSON.stringify(d).length > MAX_IMPORT) throw httpError(400, adultText("importTooBig", "ファイルが大きすぎます（5MB まで）"));
+    tidyShape(d);
+    migrateTasks(d);
+    tidyIds(d);
     var old = storageGet(KEY);
     if (old && !dailySnapshot(today() + "-import", old)) storageSet(BACKUP_PREFIX + today() + "-import", old);
-    var keep = data.settings && data.settings.started;
+    var keep = data.settings && data.settings.started, keepPro = data.settings && data.settings.pro;
     Object.keys(data).forEach(function (k) { delete data[k]; });
     Object.keys(d).forEach(function (k) { if (k !== "exportedAt" && k !== "today") data[k] = d[k]; });
-    // 前から 使っている 人の 印は 古いほうを のこす（印の ない 前の ファイルを 読み込んでも、この 端末で 始めた 日が 消えない）
-    if (keep && isDate(keep.at)) {
-      if (!data.settings || typeof data.settings !== "object") data.settings = {};
-      var got = data.settings.started;
-      if (!got || !isDate(got.at) || keep.at < got.at) data.settings.started = keep;
-    }
+    if (!data.settings || typeof data.settings !== "object") data.settings = {};
+    // 前から 使っている 人の 印は 古いほうを のこす（印の ない 前の ファイルを 読み込んでも、この 端末で 始めた 日が 消えない）。
+    //   ファイルに 印が なければ、読み込んだ データの いちばん 古い 記録の 日（2026-11-27。前は 読み込む 前の 印＝きょう に なった）
+    var got = data.settings.started;
+    if (!got || !isDate(got.at)) got = data.settings.started = { at: oldestDate(data), v: window.APP_VERSION || "" };
+    if (keep && isDate(keep.at) && keep.at <= got.at) data.settings.started = keep;
+    // 招待コードで 開いた 印も のこす（印の ない 控えを 読み込んでも 閉じない。両方 あれば 早い 日付。2026-11-27）
+    var gotPro = data.settings.pro;
+    if (keepPro && keepPro.at && (!(gotPro && gotPro.at) || (isDate(keepPro.at) && isDate(gotPro.at) && keepPro.at < gotPro.at))) data.settings.pro = keepPro;
   };
   // 招待コードで Pro を 開く（2026-11-20）。正しければ ボードの データに 印（settings.pro = { at: 開いた 日 }。つないだ スマホも Pro、書き出しにも 乗る）。
   //   何度 まちがえても 待たせない（照合の 値が ソースに あるので、待たせても 守りに ならない）
@@ -1061,14 +1231,15 @@
         return /^[0-9]{1,12}$/.test(id) && a.indexOf(id) === i;
       }).slice(0, 30);
       if (!ids.length) throw httpError(400, "予定を出すカレンダーを選んでください");
-      return { type: "device", ids: ids, url: /^(https|webcal):\/\/\S+$/i.test(url) && url.length <= 2000 ? url : "" };
+      return { type: "device", ids: ids, url: calUrlOk(url) ? url : "" };
     }
     // 「使わない」でも URL は のこす（また 使うときに 入れなおさなくて よいように）
-    if (req.type === "none") return { type: "none", url: /^(https|webcal):\/\/\S+$/i.test(url) && url.length <= 2000 ? url : "" };
-    if (!/^(https|webcal):\/\/\S+$/i.test(url) || url.length > 2000) throw httpError(400, "カレンダーの URL は https:// で始まるものを入れてください");
+    if (req.type === "none") return { type: "none", url: calUrlOk(url) ? url : "" };
+    if (!calUrlOk(url)) throw httpError(400, "カレンダーの URL は https:// で始まるものを入れてください");
     // iCal か Apps Script かは URL で きめる（画面では「URL を貼る」1つ。前は 2つ あって、取りちがえると 読めなかった。2026-11-21）
     return { type: gasUrl(url) ? "gas" : "ical", url: url };
   }
+  function calUrlOk(url) { return /^(https|webcal):\/\/\S+$/i.test(url) && url.length <= 2000; }
   // Apps Script の ウェブアプリの URL（https://script.google.com/macros/s/…/exec。Workspace は /a/<ドメイン>/macros/…）
   function gasUrl(url) {
     return /^https:\/\/script\.google(usercontent)?\.com\/(a\/[^\/]+\/)?macros\//i.test(String(url || "").trim());
@@ -1116,8 +1287,7 @@
   function boardGet(path) {
     if (REMOTE) return remoteCall("GET", path);
     return fetch(path, { cache: "no-store", headers: authHeaders() }).then(function (r) {
-      if (r.status === 401) throw httpError(401, PAIR_AGAIN);
-      if (r.status === 429) throw waitError();
+      pairCheck(r);
       if (!r.ok) throw httpError(r.status, "HTTP " + r.status);
       return r.json();
     });
@@ -1213,6 +1383,11 @@
   var PAIR_AGAIN = "置いてある端末の設定「この端末」の QR コードを、もう一度読み取ってください（つなぐための番号が合いません）";
   // 番号を 何回も まちがえて しばらく 断られて いる（LanServer の PairGuard。429）
   function waitError() { return httpError(429, window.Words ? window.Words.adult("connWait") : "しばらく待ってから、もう一度ためしてください"); }
+  // ブラウザで 置いた端末に 断られた とき（番号ちがい 401・番号の まちがいが 多くて 待ち 429）
+  function pairCheck(r) {
+    if (r.status === 401) throw httpError(401, PAIR_AGAIN);
+    if (r.status === 429) throw waitError();
+  }
   // 置いた端末に おくる ときの ヘッダー（QR の 番号）
   function authHeaders(extra) {
     var h = extra || {}, t = urlToken() || storageGet(TOKEN_KEY);
@@ -1223,10 +1398,25 @@
   // ---- 外から使う窓口 ----
   window.BoardApi = {
     // データが この端末の 中に あるか（置いた端末・スマホだけ）。つないで いる スマホは false
-    local: LOCAL && !REMOTE,
+    local: LOCAL && !REMOTE && !VIEW,
     // Web 版。予定は まだ よめない（ブラウザからは CORS で よめず、中継は クラウド版で 作る）
     web: WEB,
-    remote: REMOTE,
+    remote: REMOTE && !VIEW,
+    // 家の 外から 見る（見るだけ。view.js）
+    view: VIEW,
+    // 見るだけの 画面で 出す 写し（ドライブの 控えの 中身）を メモリに 入れる。localStorage には 書かない（閉じたら 消える）
+    viewSet: function (data) {
+      if (!VIEW) return false;
+      if (!isObj(data) || !Array.isArray(data.kids) || !isObj(data.days)) return false;
+      // 大きさは 読み込みと 同じ 5MB まで。形と id は fill の 中で ととのえる
+      var raw = JSON.stringify(data);
+      if (raw.length > MAX_IMPORT) return false;
+      var d = JSON.parse(raw);
+      if (!d.settings || typeof d.settings !== "object") d.settings = {};
+      fill(d);
+      viewData = d;
+      return true;
+    },
     remoteName: function () { var c = remoteConf(); return c ? c.name : ""; },
     // つないだ スマホで 置いた端末に つながらない 理由（番号ちがい・番号の まちがいが 多くて 待ち・見つからない・返事なし）。ほかの まちがいは null
     //   （つながらない とき「つながらない」しか 出ず、入れ直しに なった。11-18 テスターの 声）
@@ -1237,7 +1427,7 @@
       return key && window.Words ? window.Words.adult(key) : null;
     },
     // ブラウザから 置いた端末の 番号つきで ひらいて いるか（おうちの人）
-    paired: !LOCAL && !!(urlToken() || storageGet(TOKEN_KEY)),
+    paired: !LOCAL && !VIEW && !!(urlToken() || storageGet(TOKEN_KEY)),
     authHeaders: authHeaders,
     findBoards: findBoards,
     // つなぐ。置いた端末の 番号で ためして、よければ おぼえる
@@ -1283,10 +1473,10 @@
     adminUrl: "admin.html",
     boardUrl: "index.html",
     // ローカル版で まだ はじめの せっていを していないか
-    needsSetup: function () { restoreFromFile(); return LOCAL && !REMOTE && !storageGet(KEY); },
+    needsSetup: function () { if (VIEW) return false; restoreFromFile(); return LOCAL && !REMOTE && !storageGet(KEY); },
     // この端末の 中に 子ども・記録が あるか（置いた端末に つなぐ まえに「消えません」と しらせる）
     hasRecords: function () {
-      if (!LOCAL || REMOTE) return false;
+      if (!LOCAL || REMOTE || VIEW) return false;
       try { var d = JSON.parse(storageGet(KEY) || "null"); return !!d && ((d.kids || []).length > 0 || Object.keys(d.days || {}).length > 0); } catch (e) { return false; }
     },
     // その日に その子に 出る やること・その子の 金額
@@ -1299,6 +1489,13 @@
     maxKids: MAX_KIDS,
     // Pro か（段の 地図・コメント・ふりかえり）。ビルドの -Pro か、招待コードで 開いた 印（state は /api/state の 中身。なければ ビルドの 印だけ）
     isPro: function (state) { return PRO || !!(state && state.settings && state.settings.pro && state.settings.pro.at); },
+    // かんたん設定の やり直しで 金額の 欄を さわらなければ、この子の いまの ごほうびの 金額を そのまま に するか（setup.js の save）。
+    //   前から おさいふを 使う 子（yen 0 は お金で ない ごほうび。ほかの 子の 金額で 埋めない。2026-11-27）と、金額の ある 子。
+    //   はじめて おさいふを 使う 子（金額 0）は false（欄の 金額が 入る）
+    keepGoalYen: function (state, kidId) {
+      var k = ((state && state.kids) || []).filter(function (x) { return x.id && x.id === kidId; })[0];
+      return !!k && (!!k.wallet || goalInfo(state, k.id, "").item.yen > 0);
+    },
     // -Pro で 作った ビルドか（招待コードの 欄を 出さない）
     proBuild: PRO,
     // 招待コードの 照合に 使う 値（そろえてから SHA-256。テストで 使う）
@@ -1314,6 +1511,7 @@
     // この端末の カレンダー。一覧 → Promise({ provider, permitted, list })。つないで いれば 置いた端末の もの
     //   （つないだ スマホでは 許可を 聞けない。許可は 置いた端末で）
     calendarList: function () {
+      if (VIEW) return Promise.resolve({ provider: null, permitted: false, list: [] });
       if (LOCAL && !REMOTE) return Promise.resolve(localCalList());
       return boardGet("/api/calendar/list");
     },
@@ -1326,6 +1524,7 @@
     },
     // 予定 → Promise([{title, start, end, allDay}])。ids は この端末で 読む ときの カレンダー
     calendarEvents: function (ids, days) {
+      if (VIEW) return Promise.resolve([]);
       if (LOCAL && !REMOTE) {
         try { return Promise.resolve(localCalEvents(ids, days || CAL_DAYS)); } catch (e) { return Promise.reject(e); }
       }
@@ -1341,6 +1540,8 @@
     // 使い方（settings.usage）。決めていないときは、この端末の中なら board1、置いた端末を開いた ブラウザなら board2
     usage: function (s) {
       var u = s && s.usage;
+      // 見るだけの 画面は スマホと 同じ（画面を 暗く しない・画面の 設定を 出さない）
+      if (VIEW) return "phone";
       return USAGES.indexOf(u) >= 0 ? u : LOCAL ? "board1" : "board2";
     },
     yenOf: yenOf,
@@ -1349,20 +1550,20 @@
     goalSize: GOAL_SIZE,
     goalIcons: GOAL_ICONS,
     // 数の 上限（画面の 入力欄・FAQ の 数字と あうかを test-api.mjs で 確かめる）
-    limits: { kids: MAX_KIDS, name: MAX_NAME, taskName: MAX_TASK_NAME, goalSize: GOAL_SIZE, goal: MAX_GOAL, menu: MAX_MENU, goalName: MAX_GOAL_NAME, rate: MAX_RATE, yen: MAX_YEN, what: MAX_WHAT },
+    limits: { kids: MAX_KIDS, name: MAX_NAME, taskName: MAX_TASK_NAME, goalSize: GOAL_SIZE, goal: MAX_GOAL, menu: MAX_MENU, goalName: MAX_GOAL_NAME, yen: MAX_YEN, what: MAX_WHAT },
     // おさいふの のこりと 記録（state は /api/state の 中身）
     walletInfo: walletInfo,
 
     state: function () {
-      if (REMOTE) return remoteCall("GET", "/api/state");
-      if (!LOCAL) {
-        return fetch("/api/state", { cache: "no-store", headers: authHeaders() }).then(function (r) {
-          if (r.status === 401) throw httpError(401, PAIR_AGAIN);
-          if (r.status === 429) throw waitError();
-          if (!r.ok) throw httpError(r.status, "HTTP " + r.status);
-          return r.json();
-        });
+      // 見るだけの 画面は メモリの 写しを 出す
+      if (VIEW) {
+        if (!viewData) return Promise.reject(httpError(503, ""));
+        var v = copy(viewData);
+        v.today = today();
+        return Promise.resolve(v);
       }
+      // つないだ スマホ・QR の ブラウザは 置いた端末から 読む
+      if (REMOTE || !LOCAL) return boardGet("/api/state");
       return new Promise(function (resolve) {
         var data = load();
         data.today = today();
@@ -1371,6 +1572,7 @@
     },
 
     post: function (path, body) {
+      if (VIEW) return Promise.reject(viewOnly());
       if (REMOTE) return remoteCall("POST", path, body || {}).then(function () { return undefined; });
       if (!LOCAL) {
         return fetch(path, {
@@ -1379,8 +1581,7 @@
           body: JSON.stringify(body),
         }).then(function (r) {
           if (r.ok) return;
-          if (r.status === 401) throw httpError(401, PAIR_AGAIN);
-          if (r.status === 429) throw waitError();
+          pairCheck(r);
           return r.json().catch(function () { return {}; }).then(function (e) {
             throw httpError(r.status, e.error || "HTTP " + r.status);
           });

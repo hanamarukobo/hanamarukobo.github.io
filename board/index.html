@@ -296,7 +296,7 @@
         <p class="note">おさいふは、おこづかい・お年玉と使ったお金、ほしいものを記録します。子どもの画面の名前の横の「おさいふ」から開きます。</p>
         <h3>もくひょう</h3>
         <ul class="s-goals" id="s-goals"></ul>
-        <p class="note">「みました」の日のポイントがここまでたまると「たっせい！」。ごほうびを渡したら、がんばりカレンダーの「こうかんした」を押すと、その分が引かれます。ごほうびは6つまで作れて、どれを目指すかはお子さんが選びます（変えてもポイントは減りません）。「おさいふに○円」を入れると、「こうかんした」のあとにおさいふに入れるかを聞きます。</p>
+        <p class="note">「みました」の日のポイントがここまでたまると「たっせい！」。<span class="nw">ごほうび</span>を渡したら、がんばりカレンダーの「こうかんした」を押すと、その分が引かれます。<span class="nw">ごほうび</span>は6つまで作れて、どれを目指すかはお子さんが選びます（変えてもポイントは減りません）。「おさいふに○円」を入れると、「こうかんした」のあとにおさいふに入れるかを聞きます。</p>
       </section>
 
       <!-- やること（admin.html を 中に 出す。やることの設定・できるようになったこと） -->
@@ -392,6 +392,12 @@
             <small>置いてある端末に、この端末からつないで「みました」や設定をします。</small></label>
         </div>
         <p class="su-guide" id="u-qr-guide" hidden></p>
+        <!-- 家の 外から 見る（見るだけ。view.js。2026-11-27）。Web 版で ID が ある・アプリで Google の 仕組みが ある ときだけ（Drive.canView）。文は Words.adult の view… -->
+        <div class="s-group" id="s-view-group" hidden>
+          <h3 id="s-view-title"></h3>
+          <p class="note" id="s-view-note"></p>
+          <div class="row"><button type="button" class="ghost small" id="s-view-open"></button></div>
+        </div>
         <!-- 「この端末だけ」の ときの 置き方（はじめは スマホなら 手に もつ、ほかは 置く） -->
         <div class="s-group" id="s-hold-row" hidden>
           <h3>この端末の置き方</h3>
@@ -541,6 +547,8 @@
               <p>子どもの年齢の目安（設定の「子ども」）で変わります。「＋ふりがな」の付いた目安を選ぶと、漢字にふりがなが付きます（漢字に慣れるきっかけに）。小さい字は、ふりがなが読めない大きさになるので、ひらがなで出します。やることの名前は、設定の「やること」で「ひらがな」を入れたものに付きます。時計・天気・予定など みんなで見るところは、いちばん小さい子に合わせます（設定の「ボードの表示」の「みんなで見るところの文字」で固定できます）。</p></details>
             <details><summary>画面を縦向きにしたい</summary>
               <p>アプリでは、設定の「この端末」→「画面の向き」で選べます（この端末だけの設定です）。「自動」のときとブラウザでは、端末の画面の回転の設定に従います。端末を回しても向きが変わらないときは、端末の回転のロックを確かめてください。</p></details>
+            <details><summary>スクリーンショットを人に見せたい（撮影用に文字を隠す）</summary>
+              <p>設定の「ヘルプ」のいちばん下の「撮影用に一部の文字を隠す」をオンにすると、子どもの名前・天気の地域・予定・やること・<span class="nw">ごほうび</span>・ほしいもの・おさいふの記録・コメントが「****」になり、気温は日ごとに1〜3度ずらして表示されます。この端末だけの表示で、保存したデータは変わりません。見せてもよいものは、オンにしたあと一覧から選べます。</p></details>
             <details><summary>端末が熱くなる・電池が気になる</summary>
               <p>設定の「この端末」で「低消費電力モード」をオンにするか、画面オフを「スリープする」にしてください。</p></details>
           </details>
@@ -593,18 +601,18 @@
               <p>言われなくてもできるようになったやることを、子どもごとの「もう できる」に1つにまとめる仕組みです。設定の「やること」→「できるようになったこと」で、直近2週間でその日の8割できたもの（毎日のやることなら12回。回数の少ないものは4回以上）に「もう できるかも」と出ます。決めるのはおうちの人です。</p>
               <p>まとめると、子どもは「もう できる」を開いて「ぜんぶ できた！」を押すだけになります（1つと数え、ポイントはまとめたやることの合計から始まります）。記録はずっと残り、名前の横の階段の数字が増えます。戻すときは、同じ場所か「がんばりチェック」の「▸ 中身」から「やることに戻す」を押します。</p></details>
             <details><summary>はなまるプラスってなに？</summary>
-              <p>できるようになったことを子どもが見返せるページ、おうちの人からのコメント、毎週・毎月のふりかえりが使えます（設定の「プラス」タブ）。はなまるプラスは準備中です。いまある無料の機能は、これからも無料のままです。</p></details>
+              <p>できるようになったことを子どもが見返せるページ、おうちの人からのコメント、毎週・毎月のふりかえりが使えます。いまはテスト期間中で、テストに参加している方だけ無料でお使いいただけます（設定に「プラス」のタブが出ます）。今後は有料（300円の買い切り）にする予定です。いまある無料の機能は、これからも無料のままです。</p></details>
             <details><summary>おさいふってなに？</summary>
-              <p>子どもごとに、おこづかい・お年玉と使ったお金、ほしいものを記録できます。設定の「子ども」の「使う機能」で、使う子だけ「おさいふ」に印をつけると、子どもの画面の上に「おさいふ」が出ます（「がんばりカレンダー」と切りかえます）。</p>
-              <p>お金を入れるのはおうちの人（鍵のあと）、使ったお金とほしいものは本人が書きます。お年玉など、すぐに使わないお金は「貯金」に入れられます。本人も、おさいふのお金を「ちょきんする」で貯金に移せます。貯金から出すときは、おうちの人が「貯金からおさいふへ」を使います。ポイントをお金に換えるかどうかは、おうちで決めてください。換えるときは、設定の「子ども」→「もくひょう」で、ごほうびに「おさいふに○円」を入れると、「こうかんした」のあとに、おさいふに入れるかを聞きます（金額は変えられ、入れないこともできます）。まちがえた行は、押して消せます（鍵のあと）。</p></details>
-            <details><summary>もくひょうってなに？ ごほうびと交換したい</summary>
-              <p>「みました」の日のポイントが、子どもごとのもくひょう（はじめは50ポイント）までたまると「たっせい！」になり、ホームのカードが金色になります。ごほうびを渡したら、がんばりカレンダーの左下の「こうかんした」を押すと、もくひょうの分が引かれます（超えた分は残ります。取り消しはできないので、ごほうびを渡してから押してください）。もくひょうは、設定の「子ども」→「もくひょう」で子どもごとに変えられます。前の版から使っている場合は、これまでのポイントがすべて入っています。いまから数え始めたいときは、もくひょうを「これまで」の数にして「こうかんした」を押し、もくひょうの数を戻してください。</p></details>
-            <details><summary>ごほうびをいくつか用意したい（シール・お出かけ・おこづかい）</summary>
-              <p>設定の「子ども」→「もくひょう」の「＋ ごほうびを足す」で、子どもごとに6つまで作れます（たとえば「シール 50」「ゆうえんち 100」「おこづかい 200」）。絵は左の四角を押すと変わり、名前はお子さんが読める字で入れてください。2つ以上あると、がんばりカレンダーの左下のもくひょうを押して、お子さんがどれを目指すか選べます。変えても、たまったポイントは減りません。「ほかの子にも同じにする」で、きょうだいに同じごほうびを入れられます。</p></details>
-            <details><summary>もくひょうとごほうびは、どう決めればいい？</summary>
-              <p>はじめに、お子さんと一緒に決めるのがおすすめです。自分で決めたもくひょうがあると、続けやすくなります。最初は届きやすい数（2〜3週間でたまるくらい）にして、慣れてきたら少しずつ上げてください。ごほうびは、おこづかい・好きなおやつ・お出かけなど、ご家庭で自由に決められます。</p></details>
+              <p>子どもごとに、おこづかい・お年玉と使ったお金、ほしいものを記録できます。設定の「子ども」の「使う機能」で、使う子だけ「おさいふ」に印をつけると、子どもの画面の上に「おさいふ」が出ます（「がんばりカレンダー」と切りかえます）。ほしいものの「買えた！」を押すと、おさいふから使ったことにするかの確かめが出ます。</p>
+              <p>お金を入れるのはおうちの人（鍵のあと）、使ったお金とほしいものは本人が書きます。お年玉など、すぐに使わないお金は「貯金」に入れられます。本人も、おさいふのお金を「ちょきんする」で貯金に移せます。貯金から出すときは、おうちの人が「貯金からおさいふへ」を使います。ポイントをお金に換えるかどうかは、おうちで決めてください。換えるときは、設定の「子ども」→「もくひょう」で、<span class="nw">ごほうび</span>に「おさいふに○円」を入れると、「こうかんした」のあとに、おさいふに入れるかを聞きます（金額は変えられ、入れないこともできます）。まちがえた行は、押して消せます（鍵のあと）。</p></details>
+            <details><summary>もくひょうってなに？ <span class="nw">ごほうび</span>と交換したい</summary>
+              <p>「みました」の日のポイントが、子どもごとのもくひょう（はじめは50ポイント）までたまると「たっせい！」になり、ホームのカードが金色になります。<span class="nw">ごほうび</span>を渡したら、がんばりカレンダーの左下の「こうかんした」を押すと、もくひょうの分が引かれます（超えた分は残ります。取り消しはできないので、<span class="nw">ごほうび</span>を渡してから押してください）。もくひょうは、設定の「子ども」→「もくひょう」で子どもごとに変えられます。前の版から使っている場合は、これまでのポイントがすべて入っています。いまから数え始めたいときは、もくひょうを「これまで」の数にして「こうかんした」を押し、もくひょうの数を戻してください。</p></details>
+            <details><summary><span class="nw">ごほうび</span>をいくつか用意したい（シール・お出かけ・おこづかい）</summary>
+              <p>設定の「子ども」→「もくひょう」の「＋ <span class="nw">ごほうび</span>を足す」で、子どもごとに6つまで作れます（たとえば「シール 50」「ゆうえんち 100」「おこづかい 200」）。絵は左の四角を押すと変わり、名前はお子さんが読める字で入れてください。2つ以上あると、がんばりカレンダーの左下のもくひょうを押して、お子さんがどれを目指すか選べます。変えても、たまったポイントは減りません。「ほかの子にも同じにする」で、きょうだいに同じ<span class="nw">ごほうび</span>を入れられます。</p></details>
+            <details><summary>もくひょうと<span class="nw">ごほうび</span>は、どう決めればいい？</summary>
+              <p>はじめに、お子さんと一緒に決めるのがおすすめです。自分で決めたもくひょうがあると、続けやすくなります。最初は届きやすい数（2〜3週間でたまるくらい）にして、慣れてきたら少しずつ上げてください。<span class="nw">ごほうび</span>は、おこづかい・好きなおやつ・お出かけなど、ご家庭で自由に決められます。</p></details>
             <details><summary>おこづかい（円）で使いたい</summary>
-              <p>単位はポイントです。「100ポイントで100円」のように、もくひょうのごほうびをおこづかいにできます。設定の「子ども」→「もくひょう」で「おさいふに○円」を入れると、「こうかんした」のあとに、おさいふに入れるかを聞きます。</p></details>
+              <p>単位はポイントです。「100ポイントで100円」のように、もくひょうの<span class="nw">ごほうび</span>をおこづかいにできます。設定の「子ども」→「もくひょう」で「おさいふに○円」を入れると、「こうかんした」のあとに、おさいふに入れるかを聞きます。</p></details>
           </details>
 
           <details class="faq-cat"><summary>予定（カレンダー連携）</summary>
@@ -654,10 +662,15 @@
             <details><summary>アプリを自動で更新したい</summary>
               <p>置いて使う端末は、Play の自動更新が来にくいため、アプリが決まった時間に更新します。新しい版が出たら ⚙ を押して「OK」を押してください。時間帯は設定の「この端末」の「自動更新」で変えられます。最新の版かは、設定の「ヘルプ」の「更新を確認」で確かめられます。</p></details>
             <details><summary>データはどこに保存される？</summary>
-              <p>記録や設定は、この端末の中に保存し、外には送りません。くわしくは、このページのいちばん下の「プライバシーポリシー」をご覧ください。</p></details>
+              <p>記録や設定は、基本はこの端末の中に保存します。Google ドライブとつないだときだけ、お使いの Google ドライブに控えます（はなまる工房には送りません）。くわしくは、このページのいちばん下の「プライバシーポリシー」をご覧ください。</p></details>
+            <!-- 家の 外から 見る（見るだけ。view.js。Drive.canView の ときだけ 出す。settings.js）。子どもにも 隠さない（2026-11-27 社長） -->
+            <details id="faq-view" hidden><summary>家の外から見たい</summary>
+              <p>置いてある端末（ボード）の設定「おうちの人」→「Google ドライブの控え」でつなぐと、お使いの Google ドライブに写しを置きます（写しは、記録が変わってから30分ほどで新しくなります）。家の外では、設定の「この端末」→「家の外から見る」で、ボードとつないだのと同じ Google アカウントでつなぐと、ホーム・がんばりカレンダー・おさいふを閲覧のみで開けます。一度選んだ写しは、次からすぐ開きます（帯の「ほかの写し」で選び直せます）。写しは、開いたときと「読み直す」を押したときに読みます。</p>
+              <p>閲覧のみなので、チェックや「みました」、記録はできません（家のボードでどうぞ）。別の Google アカウントからは見られません（別のアカウントから見る・家の外から記録するのは、はなまるプラスで準備中です）。閲覧のみの画面を閉じると、見たデータはその端末に残りません。</p>
+              <p>お子さんにも、おうちの人が家の外から見られることを話しておいてください。見張るためではなく、離れていても話したり応援したりするための機能です。</p></details>
             <!-- Web 版で Google ドライブの 控えが ある ときだけ 出す（settings.js。Drive.on） -->
             <details id="faq-web-drive" hidden><summary>iPhone・iPad で使いたい・データが消えないか心配</summary>
-              <p>iPhone・iPad では、このブラウザの Web 版を「ホーム画面に追加」して使ってください。記録はブラウザの中に保存するため、しばらく開かないと消えることがあります。Google ドライブとつないでおくと、記録が変わるたびに自動で控え、消えても、はじめの画面の「前のデータを戻す」か、設定の「おうちの人」→「ほかの控えから戻す」で戻せます（つなぐには、はじめに「つないではじめる」を選ぶか、設定の「おうちの人」→「いま控える」）。控えはお使いの Google ドライブに保存し、はなまる工房には送りません。</p>
+              <p>iPhone・iPad では、このブラウザの Web 版を「ホーム画面に追加」して使ってください。記録はブラウザの中に保存するため、しばらく開かないと消えることがあります。Google ドライブとつないでおくと、記録が変わるたびに自動で控え、消えても、はじめの画面の「前のデータを戻す」か、設定の「おうちの人」→「ほかの控えから戻す」で戻せます（つなぐには、はじめに「つないではじめる」を選ぶか、設定の「おうちの人」→「いま控える」）。控えはお使いの Google ドライブの「はなまるボード」フォルダに保存し、はなまる工房には送りません。</p>
               <p>つながりは1時間ほどで切れますが、おうちの人が設定を開いたときや「みました」を押したときに、つなぎ直します（Google の画面が出ることがあります）。つなぎ直せないまま記録が変わると、設定の上に「控えが止まっています」と出るので「つなぎ直す」を押してください。</p>
               <!-- 控えは 端末ごとに 1つの ファイル（2026-11-22。文は Words.adult の driveEachDevice・driveMove。settings.js の renderDrive が 入れる） -->
               <p><span id="faq-drive-each"></span>やめるときは、設定の「おうちの人」→「つなぐのをやめる」（ドライブの控えは残ります）。</p></details>
@@ -820,7 +833,7 @@
 <!-- かんたん設定。はじめて（説明を見たあと）と、設定画面の「かんたん設定」から（置いた端末と、つないだスマホ・ブラウザ） -->
 <div class="setup" id="setup" hidden>
   <div class="su-board">
-    <button class="kv-close su-close" id="su-close" aria-label="とじる" hidden>✕</button>
+    <button class="kv-close su-close" id="su-close" aria-label="閉じる" hidden>✕</button>
     <p class="su-count" id="su-count"></p>
     <p class="su-warn" id="su-warn" hidden></p>
     <section class="su-step" data-step="usage">
@@ -837,7 +850,9 @@
       <p class="su-guide" id="su-qr-guide" hidden></p>
       <!-- スマホ（アプリ）では 毎日の お知らせを 聞く（既定は オン。setup.js） -->
       <label class="su-check" id="su-notice-row" hidden><input type="checkbox" id="su-notice" checked> <span id="su-notice-text">毎朝7時に、今日の予定とやることをお知らせする</span></label>
-      <p class="su-note">くわしい設定は、あとから設定（画面の左上の歯車）で変えられます。</p>
+      <p class="su-note">詳しい設定は、あとから設定（画面の左上の歯車）で変えられます。</p>
+      <!-- 家の 外から 見る（Drive.canView の ときだけ。setup.js。2026-11-27） -->
+      <p class="su-note" id="su-view-note" hidden></p>
     </section>
     <section class="su-step" data-step="screen" hidden>
       <h2>画面オフ</h2>
@@ -862,14 +877,14 @@
     <section class="su-step" data-step="kids" hidden>
       <h2>子どもの名前</h2>
       <ul class="su-names" id="su-names"></ul>
-      <button class="ghost small" id="su-add">＋ ふやす</button>
+      <button class="ghost small" id="su-add">＋ 追加</button>
       <p class="su-note" id="su-free" hidden></p>
       <p class="su-note">できたやることのポイントが 50 たまるごとに「たっせい！」になります（数は設定で変えられます）。</p>
     </section>
     <section class="su-step" data-step="tasks" hidden>
       <h2>やること</h2>
       <div id="su-tasks-edit">
-        <p class="su-q">はじめは、すぐにできる簡単なことがおすすめです。毎日「できた！」を味わえると、続きやすくなります。</p>
+        <p class="su-q">やってほしいことを入れましょう。はじめは、すぐにできる簡単なことがおすすめです。特に大事なものは「だいじ」にすると、色分けして上にまとまります。</p>
         <ul class="su-tasks" id="su-tasks"></ul>
         <div class="su-yen">上のやることを1つ達成するごとに <input type="number" id="su-yen" min="0" max="999" step="1" inputmode="numeric"> ポイント</div>
         <p class="su-note su-warn" id="su-yen-mixed" hidden>すでに項目ごとに別の値が入っています。数字を入れると、3つとも一律で上書きします。</p>
@@ -882,13 +897,13 @@
       <h2>おさいふ</h2>
       <p class="su-q">おさいふを使いますか？</p>
       <div class="su-cards small" id="su-wallet">
-        <button data-value="off">使わない<small>たまったポイントで、決めたごほうびと交換します</small></button>
+        <button data-value="off">使わない<small>たまったポイントで、決めた<span class="nw">ごほうび</span>と交換します</small></button>
         <button data-value="on">使う<small>ポイントを好きな単位でお金にして入れられます。おこづかい・お年玉・使ったお金も記録できます</small></button>
       </div>
       <div id="su-wallet-box" hidden>
         <ul class="su-wallet-kids" id="su-wallet-kids"></ul>
-        <div class="su-yen">もくひょうに届いたら、おさいふに <input type="number" id="su-rate" min="0" max="999999" step="1" inputmode="numeric" placeholder="例：500"> 円</div>
-        <p class="su-note">「こうかんした」のあとに、おさいふに入れるかを聞きます（金額はその場で変えられます。空なら聞きません）。シールやお出かけなど、ほかのごほうびは設定の「子ども」の「もくひょう」で足せます。</p>
+        <div class="su-yen"><span>もくひょうに届いたら、おさいふに</span><span class="nw"><input type="number" id="su-rate" min="0" max="999999" step="1" inputmode="numeric" placeholder="例：500"> 円</span></div>
+        <p class="su-note">「こうかんした」のあとに、おさいふに入れるかを聞きます（金額はその場で変えられます。空なら聞きません）。シールやお出かけなど、ほかの<span class="nw">ごほうび</span>は設定の「子ども」の「もくひょう」で足せます。</p>
       </div>
     </section>
     <!-- 鍵（2026-11-18。前は かんたん設定に なく、鍵が あると 気づかない 人が いた） -->
@@ -920,8 +935,8 @@
     </section>
     <p class="su-error" id="su-error"></p>
     <div class="su-buttons">
-      <button class="ghost" id="su-back">もどる</button>
-      <button id="su-next">つぎへ</button>
+      <button class="ghost" id="su-back">戻る</button>
+      <button id="su-next">次へ</button>
     </div>
   </div>
 </div>
@@ -936,7 +951,7 @@
         <button type="button" id="ds-local"><b></b><small></small></button>
       </div>
       <p class="su-note" id="ds-note"></p>
-      <p class="ds-more"><button type="button" class="ghost small" id="ds-restore"></button></p>
+      <p class="ds-more"><button type="button" class="ghost small" id="ds-restore"></button> <button type="button" class="ghost small" id="ds-view"></button></p>
     </section>
     <!-- 控えの 一覧から 選ぶ（2026-11-22 案 A。入口と 設定の「ほかの控えから戻す」）。カードは drive-start.js が 作る -->
     <section class="su-step" id="ds-pick" hidden>
@@ -968,6 +983,30 @@
       <p class="ds-more"><button type="button" class="ghost small" id="ds-back"></button></p>
     </section>
     <p class="su-error" id="ds-msg" aria-live="polite"></p>
+  </div>
+</div>
+
+<!-- 家の 外から 見る（見るだけ。…?view=1。view.js。2026-11-27）。上の 細い 帯・はじめの 画面・押した ときの 一言。文は Words.adult の view… -->
+<div class="view-bar" id="view-bar" hidden>
+  <span class="vb-tag" id="vb-tag"></span><span class="vb-at" id="vb-at"></span>
+  <span class="vb-btns">
+    <button type="button" id="vb-reload" hidden></button>
+    <button type="button" id="vb-pick" hidden></button>
+    <button type="button" id="vb-close"></button>
+  </span>
+</div>
+<div class="view-toast" id="view-toast" role="status" hidden></div>
+<div class="setup view-start" id="view-start" hidden>
+  <div class="su-board">
+    <section class="su-step">
+      <h2 id="vs-title"></h2>
+      <p class="su-q" id="vs-lead"></p>
+      <div class="su-cards">
+        <button type="button" id="vs-link"><b></b><small></small></button>
+      </div>
+      <p class="su-note" id="vs-note"></p>
+    </section>
+    <p class="su-error" id="vs-msg" aria-live="polite"></p>
   </div>
 </div>
 
@@ -1009,5 +1048,7 @@
 <script src="remote.js"></script>
 <script src="update.js"></script>
 <script src="stats.js"></script>
+<!-- 家の 外から 見る（見るだけ。いちばん 最後に 読んで、鍵・書く 操作を 断る） -->
+<script src="view.js"></script>
 </body>
 </html>

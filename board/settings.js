@@ -33,6 +33,7 @@
     $("s-parent-name").value = s.parentName || "";
     setText("s-export-result", "");
     renderDrive("");
+    renderView();
     fillUsage(window.BoardApi.usage(s));
     window.AreaSelect.fill($("s-office"), $("s-area"), s.location || B.place());
     var clock = s.clock || "d24";
@@ -220,7 +221,11 @@
   function lanCode(renew) {
     var c = storageGet(LAN_CODE_KEY);
     if (!c || renew) {
-      c = String(Math.floor(100000 + Math.random() * 900000));
+      // 番号は 当てられにくい 乱数で（Math.random は 予測できる ことが ある。2026-11-27）。
+      //   900000 の 倍数に おさまる 値だけ つかい、かたよりを なくす
+      var buf = new Uint32Array(1), lim = 4294967296 - (4294967296 % 900000), n;
+      do { window.crypto.getRandomValues(buf); n = buf[0]; } while (n >= lim);
+      c = String(100000 + (n % 900000));
       storageSet(LAN_CODE_KEY, c);
     }
     return c;
@@ -365,7 +370,16 @@
     renderGoals();
     renderFeatures();
     maxKidsNote();
+    fitKidNames();
   }
+  // 名前が 欄に 入りきらない ときだけ、字を 少し 小さく して 全部 見せる（12字。スマホの 縦で 8字ほどしか 入らなかった。かんたん設定の fitName と 同じ。2026-11-29）
+  //   タブが 隠れて いる 間は 幅が 0 なので 何も しない。「子ども」を ひらいた ときに もう一度 合わせる
+  function fitKidName(el) {
+    el.style.fontSize = "";
+    var base = parseFloat(getComputedStyle(el).fontSize);
+    for (var f = 0.95; el.scrollWidth > el.clientWidth && f > 0.5; f -= 0.05) el.style.fontSize = (base * f).toFixed(1) + "px";
+  }
+  function fitKidNames() { Array.prototype.forEach.call($("s-kids").querySelectorAll("input[data-act=name]"), fitKidName); }
   // 使う機能（子どもごと）。がんばりカレンダーは いつも 使う。おさいふは 印を つけた 子だけ（kid.wallet。2026-11-18）
   function renderFeatures() {
     $("s-features").innerHTML = kidsEdit.map(function (k, i) {
@@ -397,12 +411,12 @@
     var ks = goalKids(), L = window.BoardApi.limits;
     $("s-goals").innerHTML = ks.map(function (k) {
       var menu = menuOf(k);
-      return '<li class="g-kid" data-kid="' + k.id + '"><div class="g-head"><span class="g-name">' + escapeHtml(k.name) + '</span>' +
+      return '<li class="g-kid" data-kid="' + escapeHtml(k.id) + '"><div class="g-head"><span class="g-name">' + escapeHtml(k.name) + '</span>' +
         (ks.length > 1 ? '<button class="ghost small" data-act="gcopy">ほかの子にも同じにする</button>' : "") + '</div>' +
         '<ul class="g-menu">' + menu.map(function (m, j) {
           return '<li data-j="' + j + '"><button type="button" class="g-icon" data-act="gicon" aria-label="絵を変える">' + window.Words.icon(m.icon || "goal-flag") + '</button>' +
             '<input type="text" class="g-text" maxlength="' + L.goalName + '" data-act="gname" placeholder="もくひょう" aria-label="ごほうびの名前" value="' + escapeHtml(m.name || "") + '">' +
-            '<label class="g-pt"><input type="number" min="1" max="9999" inputmode="numeric" data-act="gsize" data-goal="' + k.id + '" value="' + escapeHtml(String(m.size)) + '"> ポイント</label>' +
+            '<label class="g-pt"><input type="number" min="1" max="9999" inputmode="numeric" data-act="gsize" data-goal="' + escapeHtml(k.id) + '" value="' + escapeHtml(String(m.size)) + '"> ポイント</label>' +
             (k.wallet ? '<label class="g-yen">おさいふに<input type="number" min="0" max="' + L.yen + '" inputmode="numeric" data-act="gyen" value="' + (m.yen > 0 ? m.yen : "") + '">円</label>' : "") +
             '<button type="button" class="ghost small g-del" data-act="gdel" aria-label="消す"' + (menu.length > 1 ? "" : " disabled") + '>×</button></li>';
         }).join("") + '</ul>' +
@@ -459,7 +473,7 @@
   });
   $("s-kids").addEventListener("input", function (ev) {
     var k = kidsEdit[+ev.target.closest("li").dataset.i];
-    if (ev.target.dataset.act === "name") { k.name = ev.target.value; renderGoals(); renderFeatures(); }
+    if (ev.target.dataset.act === "name") { k.name = ev.target.value; fitKidName(ev.target); renderGoals(); renderFeatures(); }
     if (ev.target.dataset.act === "active") { k.active = ev.target.checked; maxKidsNote(); renderGoals(); renderFeatures(); }
     if (ev.target.dataset.act === "level") { var pl = window.Words.parseLevel(ev.target.value); k.level = pl.level; k.ruby = pl.ruby; }
     if (ev.target.dataset.act === "honor") k.honor = ev.target.value;
@@ -488,6 +502,7 @@
     $("s-saved").textContent = "";
     // やること・がんばりチェック（admin.html）は はじめて ひらいた ときに よむ。中で かえた ものは とじる ときに ボードへ
     if (page === "pro" && window.ProPage) window.ProPage.render();
+    if (page === "kids") fitKidNames();
     var frame = { tasks: ["s-admin-frame", "only=tasks"], day: ["s-day-frame", "only=day"] }[page];
     if (frame && !$(frame[0]).getAttribute("src")) {
       var url = window.BoardApi.adminUrl;
@@ -585,7 +600,7 @@
   }
   // 画面を 回した ときは、盤面の 向き（app.js の fit が body に つける portrait）が かわって から 決める
   //   （resize で 決めると fit より 先に 動き、古い 向きの まま 字の 大きさを 決めて いた）
-  window.addEventListener("board:fit", function () { if (!$("settings").hidden) fitTabs(); });
+  window.addEventListener("board:fit", function () { if (!$("settings").hidden) { fitTabs(); fitKidNames(); } });
 
   // ---- 保存は タブごと（子ども・おうちの人・ボードの表示・この端末。どの タブの「保存」も、それらを まとめて 保存する）----
   // 保存して いない 変更が ある タブには ●。閉じる ときは、やること（admin.html）の 中の 欄も あわせて きく
@@ -797,8 +812,9 @@
     window.dispatchEvent(new Event("board:reload"));
   }
 
-  // ---- Google ドライブの 控え（Web 版だけ。drive.js。2026-11-20）----
-  //   1台で つかう ブラウザの Web 版で、クライアント ID が ある ときだけ 出す。アプリ・つないだ スマホ・ID が ない ときは 何も 出さない
+  // ---- Google ドライブの 控え（Web 版。drive.js。2026-11-20。Android の アプリにも 2026-11-27 に 足した）----
+  //   1台で つかう ブラウザの Web 版で クライアント ID が ある とき・アプリで Google の 仕組みが ある とき だけ 出す。
+  //   つないだ スマホ・ID が ない・Google の 仕組みが ない 端末では 何も 出さない
   function driveOn() { return !!(window.Drive && window.Drive.on()); }
   var AW = window.Words.adult;
   // 日時を「11月20日 9:05」に
@@ -817,8 +833,10 @@
   // msg: 結果の 文（"" なら 消す。null なら そのまま）
   function renderDrive(msg) {
     var on = driveOn();
+    var app = !!window.Drive && window.Drive.native();
     $("s-drive-group").hidden = !on;
-    $("faq-web-drive").hidden = !on;
+    // FAQ の「iPhone・iPad で使いたい」は ブラウザ版だけ（アプリで ブラウザ版の 話は 探しても 見つからない）
+    $("faq-web-drive").hidden = !on || app;
     $("s-drive-band").hidden = true;
     if (!on) return;
     var c = window.Drive.client(), a = window.Drive.auto(), last = c.last(), linked = c.linked(), st = a.status();
@@ -826,7 +844,7 @@
     $("s-drive-title").textContent = AW("driveTitle");
     $("s-drive-save").textContent = AW("driveSave");
     $("s-drive-restore").textContent = AW("driveRestore");
-    $("s-drive-note").textContent = AW("driveNote") + AW("driveEachDevice");
+    $("s-drive-note").textContent = AW(app ? "driveNoteApp" : "driveNote") + AW("driveEachDevice");
     $("faq-drive-each").textContent = AW("driveEachDevice") + AW("driveMove");
     // この 端末が どの 控えに つながって いるか（アカウント・端末の 名前・最後に 控えた・中身）。控えが まだ なければ「まだ控えていません」
     var who = c.account ? c.account() : "", mine = !!c.mine() && !!last, sum = mine ? c.mineSum() : null;
@@ -845,7 +863,7 @@
     $("s-drive-stale").hidden = linked || !c.stale();
     // つないで いる 間の 状態。止まって いる ときは 先頭に ボタン（つなぎ直す・この内容で上書き）
     $("s-drive-state").hidden = !linked;
-    $("s-drive-state").textContent = held ? driveHeldText(st) : reconnect ? AW("driveStopped") : AW("driveLinked");
+    $("s-drive-state").textContent = held ? driveHeldText(st) : reconnect ? AW("driveStopped") : AW(app ? "driveLinkedApp" : "driveLinked");
     $("s-drive-state").classList.toggle("warn", held || reconnect);
     // 止まった ときの ボタンは「つなぎ直す」だけ（held-other は「いま控える」で 別の ファイルに 控える）
     $("s-drive-fix").hidden = !(linked && reconnect);
@@ -912,7 +930,7 @@
   function driveReconnect() {
     var c = window.Drive.client();
     driveRun(AW("driveSaving"), function () {
-      return c.token().then(function () { return window.Drive.auto().run(); }).then(function (st) {
+      return c.token().then(function () { return window.Drive.auto().run(true); }).then(function (st) {
         return st === "" ? AW("driveSaved") : /^(held-|full)/.test(st) ? null : driveErr({ code: st });
       });
     });
@@ -928,8 +946,12 @@
     renderDrive(AW("driveUnlinked"));
     renderLockHint();
   });
-  // 自動で 控える（つないで いる 間）。保存の たび（admin.html の 中の 保存も 親に 知らせが 来る）・隠れた とき・つながった とき
-  if (driveOn()) {
+  // 自動で 控える（つないで いる 間）。保存の たび（admin.html の 中の 保存も 親に 知らせが 来る）・隠れた とき・つながった とき。
+  //   アプリは Google の 仕組みが あると 分かってから（drive.js の check → "drive:native"）
+  var driveWired = false;
+  function wireDrive() {
+    if (driveWired || !driveOn()) return;
+    driveWired = true;
     var auto = window.Drive.auto();
     window.addEventListener("board:saved", function () { auto.changed(); });
     document.addEventListener("visibilitychange", function () { if (document.hidden) auto.run(); });
@@ -941,9 +963,31 @@
     });
     // つないで いる 間は 起動した ときにも Google の 窓口を 読んで おく（つなぎ直すを 押した すぐ あとに 窓を 出せる ように）
     if (window.Drive.client().linked()) window.Drive.client().prepare();
-    // 前に 控えきれなかった 変更が あれば（読みなおした あと）、状態を 決めて おく（トークンが ないので 送らずに 帯）
+    // 前に 控えきれなかった 変更が あれば（読みなおした あと）、状態を 決めて おく（トークンが ないので 送らずに 帯。アプリは 窓なしで 送る）
     auto.run();
   }
+  wireDrive();
+  // アプリ: Google の 仕組みが あると 分かったら（起動の すぐ あと）つなぐ・設定が 開いて いれば 欄を 出す
+  window.addEventListener("drive:native", function () {
+    wireDrive();
+    if (!$("settings").hidden) { renderDrive(null); renderView(); renderLockHint(); }
+  });
+
+  // ---- 家の 外から 見る（見るだけ。view.js。2026-11-27）----
+  //   設定の「この端末」に 入口。Web 版で ID が ある・アプリで Google の 仕組みが ある ときだけ（Drive.canView）。FAQ も 同じ とき だけ
+  function renderView() {
+    var on = !!window.Drive && window.Drive.canView() && !window.BoardApi.view;
+    $("s-view-group").hidden = !on;
+    $("faq-view").hidden = !on;
+    if (!on) return;
+    $("s-view-title").textContent = AW("viewTitle");
+    $("s-view-note").textContent = AW("viewEntryNote");
+    $("s-view-open").textContent = AW("viewOpen");
+  }
+  // 開く: 設定を 閉じずに この ページを 見るだけの 画面で 開きなおす（保存して いない 変更が あれば 先に 聞く）
+  $("s-view-open").addEventListener("click", function () {
+    confirmClose(function () { window.Drive.openView(); });
+  });
 
   // 説明は 設定の 上に ひらく（とじると 設定に もどる。はじめての ときの 説明は 設定を とおらないので、とじると そのまま ボード）
   $("s-help").addEventListener("click", function () { window.Tutorial.open(); });
