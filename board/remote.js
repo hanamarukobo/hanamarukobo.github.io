@@ -13,7 +13,7 @@
 
   function render() {
     // さがして いる あいだは くるくるを 出す（見つかった 端末が あっても、さがし おわるまで）
-    var spin = searching ? '<li class="cn-searching"><span class="cn-spin"></span>同じ Wi-Fi の中を さがしています…</li>' : "";
+    var spin = searching ? '<li class="cn-searching"><span class="cn-spin"></span>同じ Wi-Fi の中を探しています…</li>' : "";
     $("cn-list").innerHTML = boards.map(function (b, i) {
       return '<li><button data-i="' + i + '" class="' + (picked === b.name ? "on" : "") + '">' + esc(b.name) + '</button></li>';
     }).join("") + (spin || (boards.length ? "" : '<li class="none">見つかりませんでした</li>'));
@@ -81,7 +81,7 @@
     var code = $("cn-code").value.trim();
     var board = boards.filter(function (b) { return b.name === picked; })[0];
     if (!board) { $("cn-error").textContent = "つなぐ端末を選んでください"; return; }
-    if (!/^\d{6}$/.test(code)) { $("cn-error").textContent = "番号は 6けたの数字です"; return; }
+    if (!/^\d{6}$/.test(code)) { $("cn-error").textContent = "番号は6桁の数字です"; return; }
     $("cn-error").textContent = "つないでいます…";
     window.BoardApi.connect(board, code).then(function () {
       // おうちの人の スマホは 縦（この端末の 設定。app.js の ORIENT_KEY は JSON で よむ）。

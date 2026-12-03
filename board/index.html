@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="はなまるボード">
 <link rel="apple-touch-icon" href="icon-512.png">
-<link rel="stylesheet" href="style.css?v=0.1.45">
+<link rel="stylesheet" href="style.css?v=0.1.46">
 <!-- 大きさを 合わせる まで ボードを 隠す（app.js の fit が はずす。動かなくても 5秒で 出す） -->
 <script>document.documentElement.classList.add("unfit"); setTimeout(function () { document.documentElement.classList.remove("unfit"); }, 5000);</script>
 <script>window.goatcounter = { path: function () { return /[?&]pair=/.test(location.search) ? null : location.pathname || "/"; } };</script>
@@ -605,7 +605,7 @@
               <p>言われなくてもできるようになったやることを、子どもごとの「もう できる」に1つにまとめる仕組みです。設定の「やること」→「できるようになったこと」で、直近2週間でその日の8割できたもの（毎日のやることなら12回。回数の少ないものは4回以上）に「もう できるかも」と出ます。決めるのはおうちの人です。</p>
               <p>まとめると、子どもは「もう できる」を開いて「ぜんぶ できた！」を押すだけになります（1つと数え、ポイントはまとめたやることの合計から始まります）。記録はずっと残り、名前の横の階段の数字が増えます。戻すときは、同じ場所か「がんばりチェック」の「▸ 中身」から「やることに戻す」を押します。</p></details>
             <details><summary>はなまるプラスってなに？</summary>
-              <p>できるようになったことを子どもが見返せるページ、おうちの人からのコメント、毎週・毎月のふりかえりが使えます。いまはテスト期間中で、テストに参加している方だけ無料でお使いいただけます（設定に「プラス」のタブが出ます）。今後は有料（300円の買い切り）にする予定です。いまある無料の機能は、これからも無料のままです。</p></details>
+              <p>できるようになったことを子どもが見返せるページ、おうちの人からのコメント、毎週・毎月のふりかえりが使えます。いまは試験運用中で、Android のアプリではすべて無料でお使いいただけます（設定の「プラス」）。今後、機能の追加とともに有料にする予定です。<span class="nw">はなまるプラス</span>以外の機能は、これからも無料のままです。</p></details>
             <details><summary>おさいふってなに？</summary>
               <p>子どもごとに、おこづかい・お年玉と使ったお金、ほしいものを記録できます。設定の「子ども」の「使う機能」で、使う子だけ「おさいふ」に印をつけると、子どもの画面の上に「おさいふ」が出ます（「がんばりカレンダー」と切りかえます）。ほしいものの「買えた！」を押すと、おさいふから使ったことにするかの確かめが出ます。</p>
               <p>お金を入れるのはおうちの人（鍵のあと）、使ったお金とほしいものは本人が書きます。お年玉など、すぐに使わないお金は「貯金」に入れられます。本人も、おさいふのお金を「ちょきんする」で貯金に移せます。貯金から出すときは、おうちの人が「貯金からおさいふへ」を使います。ポイントをお金に換えるかどうかは、おうちで決めてください。換えるときは、設定の「子ども」→「もくひょう」で、<span class="nw">ごほうび</span>に「おさいふに○円」を入れると、「こうかんした」のあとに、おさいふに入れるかを聞きます（金額は変えられ、入れないこともできます）。まちがえた行は、押して消せます（鍵のあと）。</p></details>
@@ -653,8 +653,8 @@
             <details><summary>iPhone のブラウザで開けなくなった</summary>
               <p>置いてある端末のアドレス（IP アドレス）が変わると、前に読み取ったページは開けなくなります。置いてある端末の設定の「この端末」の QR コードを、もう一度読み取ってください。アドレスが変わったときは、置いてある端末の ⚙ の横に「アドレス」と出ます。⚙ を押すと、設定の「この端末」の QR コードが開きます。</p>
               <p>ルーターの設定で、置いてある端末のアドレスを固定する（DHCP の予約）と変わらなくなります。アプリでつないだ Android のスマホは、アドレスが変わっても自動でつなぎ直します。</p></details>
-            <details><summary>家の外から使いたい</summary>
-              <p>いまは同じ <span class="nw">Wi-Fi</span> の中だけで使えます。家の外からは使えません。</p></details>
+            <details><summary>家の外から記録したい</summary>
+              <p>チェックや「みました」などの記録は、いまは同じ <span class="nw">Wi-Fi</span> の中だけでできます。</p></details>
           </details>
 
           <details class="faq-cat"><summary>電池・安全</summary>
@@ -907,7 +907,7 @@
       <p class="su-q">おさいふを使いますか？</p>
       <div class="su-cards small" id="su-wallet">
         <button data-value="off">使わない<small>たまったポイントで、決めた<span class="nw">ごほうび</span>と交換します</small></button>
-        <button data-value="on">使う<small>ポイントを好きな単位でお金にして入れられます。おこづかい・お年玉・使ったお金も記録できます</small></button>
+        <button data-value="on">使う<small>おこづかい・お年玉・使ったお金・ほしいものを記録できます。ごほうびをお金にもできます</small></button>
       </div>
       <div id="su-wallet-box" hidden>
         <ul class="su-wallet-kids" id="su-wallet-kids"></ul>
@@ -1019,45 +1019,45 @@
   </div>
 </div>
 
-<script src="config.js?v=0.1.45"></script>
-<script src="version.js?v=0.1.45"></script>
-<script src="palette.js?v=0.1.45"></script>
-<script src="words.js?v=0.1.45"></script>
-<script src="jma-areas.js?v=0.1.45"></script>
-<script src="area-select.js?v=0.1.45"></script>
-<script src="rain.js?v=0.1.45"></script>
-<script src="ical.js?v=0.1.45"></script>
-<script src="calpick.js?v=0.1.45"></script>
-<script src="holidays.js?v=0.1.45"></script>
-<script src="api.js?v=0.1.45"></script>
-<script src="datafile.js?v=0.1.45"></script>
-<script src="device.js?v=0.1.45"></script>
-<script src="drive.js?v=0.1.45"></script>
+<script src="config.js?v=0.1.46"></script>
+<script src="version.js?v=0.1.46"></script>
+<script src="palette.js?v=0.1.46"></script>
+<script src="words.js?v=0.1.46"></script>
+<script src="jma-areas.js?v=0.1.46"></script>
+<script src="area-select.js?v=0.1.46"></script>
+<script src="rain.js?v=0.1.46"></script>
+<script src="ical.js?v=0.1.46"></script>
+<script src="calpick.js?v=0.1.46"></script>
+<script src="holidays.js?v=0.1.46"></script>
+<script src="api.js?v=0.1.46"></script>
+<script src="datafile.js?v=0.1.46"></script>
+<script src="device.js?v=0.1.46"></script>
+<script src="drive.js?v=0.1.46"></script>
 <!-- ボード: board.js（土台）から app.js（起動）まで、この じゅんで 読む（わけは board.js の 先頭） -->
-<script src="photo.js?v=0.1.45"></script>
-<script src="board.js?v=0.1.45"></script>
-<script src="clock.js?v=0.1.45"></script>
-<script src="sleep.js?v=0.1.45"></script>
-<script src="settings.js?v=0.1.45"></script>
-<script src="swipe.js?v=0.1.45"></script>
-<script src="weather.js?v=0.1.45"></script>
-<script src="events.js?v=0.1.45"></script>
-<script src="app.js?v=0.1.45"></script>
-<script src="stairs.js?v=0.1.45"></script>
-<script src="kids.js?v=0.1.45"></script>
-<script src="wallet.js?v=0.1.45"></script>
-<script src="usage-cards.js?v=0.1.45"></script>
-<script src="setup.js?v=0.1.45"></script>
-<script src="drive-start.js?v=0.1.45"></script>
-<script src="tutorial.js?v=0.1.45"></script>
-<script src="guide.js?v=0.1.45"></script>
-<script src="qrcode.js?v=0.1.45"></script>
-<script src="contact.js?v=0.1.45"></script>
-<script src="pro.js?v=0.1.45"></script>
-<script src="remote.js?v=0.1.45"></script>
-<script src="update.js?v=0.1.45"></script>
-<script src="stats.js?v=0.1.45"></script>
+<script src="photo.js?v=0.1.46"></script>
+<script src="board.js?v=0.1.46"></script>
+<script src="clock.js?v=0.1.46"></script>
+<script src="sleep.js?v=0.1.46"></script>
+<script src="settings.js?v=0.1.46"></script>
+<script src="swipe.js?v=0.1.46"></script>
+<script src="weather.js?v=0.1.46"></script>
+<script src="events.js?v=0.1.46"></script>
+<script src="app.js?v=0.1.46"></script>
+<script src="stairs.js?v=0.1.46"></script>
+<script src="kids.js?v=0.1.46"></script>
+<script src="wallet.js?v=0.1.46"></script>
+<script src="usage-cards.js?v=0.1.46"></script>
+<script src="setup.js?v=0.1.46"></script>
+<script src="drive-start.js?v=0.1.46"></script>
+<script src="tutorial.js?v=0.1.46"></script>
+<script src="guide.js?v=0.1.46"></script>
+<script src="qrcode.js?v=0.1.46"></script>
+<script src="contact.js?v=0.1.46"></script>
+<script src="pro.js?v=0.1.46"></script>
+<script src="remote.js?v=0.1.46"></script>
+<script src="update.js?v=0.1.46"></script>
+<script src="stats.js?v=0.1.46"></script>
 <!-- 家の 外から 見る（見るだけ。いちばん 最後に 読んで、鍵・書く 操作を 断る） -->
-<script src="view.js?v=0.1.45"></script>
+<script src="view.js?v=0.1.46"></script>
 </body>
 </html>

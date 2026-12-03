@@ -18,7 +18,8 @@
   var next = null, busy = false, mode = "start", files = [], sel = null, done = null, onView = null, onViewCancel = null;
 
   function chosen() { try { return localStorage.getItem(KEY) || ""; } catch (e) { return ""; } }
-  function choose(v) { try { localStorage.setItem(KEY, v); } catch (e) { /* おぼえられなくても すすむ */ } }
+  // 名前を choose に しない: 下の choose（見るだけの 一覧）と 重なって、入口の ボタンが どれも 進まなかった（0.1.42〜0.1.45 の ブラウザ版）
+  function remember(v) { try { localStorage.setItem(KEY, v); } catch (e) { /* おぼえられなくても すすむ */ } }
   // 入口を 出すか（tutorial.js が はじめての 分かれ道の 前に 聞く）
   //   アプリ（ドライブは あとから 設定で つなぐ）と 見るだけの 画面では 出さない
   function wanted() { return !!(window.Drive && window.Drive.on()) && !window.Drive.native() && window.BoardApi.needsSetup() && !chosen(); }
@@ -86,13 +87,13 @@
   function close() { $("drive-start").hidden = true; }
   // 入口を 閉じて いつもの 説明へ
   function go(v) {
-    choose(v);
+    remember(v);
     close();
     next();
   }
   // 戻した あと: 説明・かんたん設定は 出さずに ボードへ
   function restored(v) {
-    choose(v);
+    remember(v);
     close();
     window.dispatchEvent(new Event("board:reload"));
   }
