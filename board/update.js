@@ -4,6 +4,9 @@
 //     （Play の 確認が 1回 出る。入れ替えは だれも さわって いない ときだけ。開きなおしたら 待機の まま）。「今すぐ更新」= その場で
 //     自動更新は この端末だけの 設定（設定の「この端末」）。スマホだけで 使う ときは 夜に 前に 出て いないので「今すぐ更新」だけ
 //   置いた端末に つないだ スマホの アプリ・ブラウザ: 置いた端末の /api/state の board.update を 見て「本体で更新してください」（ボタンなし）
+//   ブラウザで 開いた 画面（ブラウザ版・QR で 置いた端末を 開いた ブラウザ。2026-12-03）: 開いた ままだと 画面を 読みなおさず、古い 版の まま
+//     動きつづける（iPad の「ホーム画面に追加」で 0.1.40 の まま だった）。1時間ごとと 前に もどった ときに version.js を 読んで くらべ、
+//     新しければ だれも さわって いない ときに 自分で 読みなおす。使って いる 間は 歯車の おしらせから「今すぐ更新」
 //   子どもの 画面には 言葉を 出さず、歯車の 色と 点で 知らせる（style.css の .gear-btn.has-update・.update-set）
 (function () {
   var eb = window.EchoBoard, api = window.BoardApi, B = window.Board;
@@ -11,6 +14,8 @@
   // 置いた端末の アプリの 版（つないだ スマホの アプリで くらべる。null は まだ 読んで いない、"" は 版を 返さない 古い 版）
   var boardVer = null;
   var CHECK_MS = 6 * 60 * 60 * 1000; // 置きっぱなしの 端末は 前に もどる ことが ないので 6時間ごとにも 聞く
+  // ブラウザで 開いた 画面か（アプリの 中では ない）。newVer は サイト・置いた端末に ある 版
+  var PAGE = !eb && /^https?:$/.test(location.protocol), PAGE_KEY = "pageUpdate", PAGE_MS = 60 * 60 * 1000, newVer = "";
   var AUTO_KEY = "autoUpdate", NIGHT_KEY = "updateNight";
   var IDLE_MS = 10 * 60 * 1000;      // 入れ替えるのは 10分 だれも さわって いない とき
 
@@ -75,7 +80,7 @@
     var d = cmpVer(boardVer, me);
     return d < 0 ? "board" : d > 0 ? "me" : "";
   }
-  function hasNew() { return state === "available" || state === "downloading" || state === "downloaded"; }
+  function hasNew() { return state === "page" || state === "available" || state === "downloading" || state === "downloaded"; }
   // 更新を 待って いる（OK を 押して、夜に 入れ替える）
   function waiting() { return (state === "downloading" || state === "downloaded") && nightOk(); }
 
@@ -92,7 +97,7 @@
     }
     if (!bar) return;
     var lines = [], btn = false;
-    if (state === "available") { lines.push(A("updateSelf")); btn = true; }
+    if (state === "available" || state === "page") { lines.push(A("updateSelf")); btn = true; }
     else if (waiting()) lines.push(A("updWait").replace("{when}", when()));
     else if (state === "downloading") lines.push(A("updDownloading"));
     else if (state === "downloaded") { lines.push(A("updReady")); btn = true; }
@@ -113,7 +118,10 @@
   function showPop(next) {
     after = next || null;
     var night = nightOk(), text, ok = false, now = false;
-    if (state === "available") {
+    if (state === "page") {
+      text = A("updateSelf");
+      now = true;
+    } else if (state === "available") {
       text = night ? A("updAsk").replace("{when}", when()) : A("updateSelf");
       ok = night; now = true;
     } else if (state === "downloaded") {
@@ -123,7 +131,8 @@
       text = night ? A("updWait").replace("{when}", when()) : A("updDownloading");
     } else return false;
     $("upd-text").textContent = text;
-    $("upd-note").hidden = !(ok || (now && state === "available"));
+    $("upd-note").textContent = A(state !== "page" ? "updPlayNote" : $("settings").hidden ? "updPageNote" : "updPageSave");
+    $("upd-note").hidden = !(ok || state === "page" || (now && state === "available"));
     $("upd-ok").hidden = !ok;
     $("upd-now").hidden = !now;
     $("upd-later").textContent = next ? A("updOpenSettings") : A("updClose");
@@ -133,6 +142,7 @@
   $("upd-ok").addEventListener("click", function () { closePop(false); eb.startUpdate(false); });
   $("upd-now").addEventListener("click", function () {
     closePop(false);
+    if (state === "page") return reloadPage();
     if (state === "downloaded") eb.completeUpdate(); else eb.startUpdate(true);
   });
   $("upd-later").addEventListener("click", function () { closePop(true); });
@@ -140,26 +150,88 @@
 
   // 設定の いちばん上の「更新する」
   $("s-update-btn").addEventListener("click", function () {
-    if (canInstall()) { if (!showPop(null)) ask(); }
+    if (canInstall() || state === "page") { if (!showPop(null)) ask(); }
     else { try { eb.openStore(); } catch (e) { /* ふるい アプリ */ } }
   });
 
   // 設定の「ヘルプ」の「更新を確認」
   var checkBtn = $("s-update-check"), checkMsg = $("s-update-check-msg");
   if (checkBtn) {
-    checkBtn.hidden = !canAsk();
+    checkBtn.hidden = !canAsk() && !PAGE;
     checkBtn.addEventListener("click", function () {
       checkMsg.textContent = A("updChecking");
       clearTimeout(checking);
       checking = setTimeout(function () { checking = null; checkMsg.textContent = A("updCheckFail"); }, 15000);
-      ask();
+      if (PAGE) askPage().then(checked, function () { clearTimeout(checking); checking = null; checkMsg.textContent = A("updCheckFail"); });
+      else ask();
     });
   }
   function checked() {
     clearTimeout(checking); checking = null;
     if (state === "noplay") checkMsg.textContent = A("updNoPlay");
-    else if (hasNew()) { checkMsg.textContent = ""; if (!canInstall() || !showPop(null)) checkMsg.textContent = A("updateSelf"); }
+    else if (hasNew()) { checkMsg.textContent = ""; if (!(canInstall() || state === "page") || !showPop(null)) checkMsg.textContent = A("updateSelf"); }
     else checkMsg.textContent = A("updLatest");
+  }
+
+  // ---- ブラウザで 開いた 画面（読みなおして 新しく する）----
+  // touchAt: 指で さわった 時刻（B.lastTouch は 前に もどった ときにも かわるので つかえない）
+  var shownAt = 0, hiddenAt = 0, touchAt = 0;
+  // サイト・置いた端末に ある 版を 読む（ブラウザの おぼえを 使わない）
+  function askPage() {
+    return fetch("version.js?t=" + Date.now(), { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.text();
+    }).then(function (t) {
+      var m = /APP_VERSION\s*=\s*"(\d+(?:\.\d+)+)"/.exec(t);
+      if (!m) throw new Error("version");
+      newVer = m[1];
+      state = cmpVer(newVer, window.APP_VERSION || "0") > 0 ? "page" : "none";
+      render();
+    });
+  }
+  // サイトの ファイルは ブラウザが 10分 おぼえて いるので、ページを 取りなおしてから 読みなおす（部品は ?v=版 で かわる。build-web.ps1）
+  function reloadPage() {
+    function go() { location.reload(); }
+    if (!api.web) return go();
+    var pages = [location.pathname, "admin.html?embed=1&only=tasks", "admin.html?embed=1&only=day"];
+    Promise.race([
+      Promise.all(pages.map(function (u) {
+        return fetch(u, { cache: "reload" }).then(function (r) { return r.text(); }).catch(function () { /* 取れなくても 読みなおす */ });
+      })),
+      new Promise(function (r) { setTimeout(r, 8000); }),
+    ]).then(go);
+  }
+  // ホームが そのまま 見えて いるか（設定・子どもの 画面・かんたん設定・窓が 上に ない）。歯車の 上に ほかの ものが 重なって いないかで 見る
+  function homeShown() {
+    var g = $("gear-btn"), b = g && g.getBoundingClientRect();
+    if (!b || !b.width || document.hidden) return false;
+    var e = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+    return !!e && g.contains(e);
+  }
+  // 自分で 読みなおす。同じ 版で 1時間に 1回だけ（読みなおしても 古い ままの ときに くりかえさない）
+  function autoPage() {
+    if (state !== "page" || !homeShown()) return;
+    var last = B.storageGet(PAGE_KEY);
+    if (last && last.v === newVer && Date.now() - last.at < PAGE_MS) return;
+    B.storageSet(PAGE_KEY, { v: newVer, at: Date.now() });
+    reloadPage();
+  }
+  function refreshPage() {
+    askPage().then(function () {
+      // 前に もどった すぐ あとで、まだ さわって いない
+      if (shownAt && Date.now() - shownAt < 5000 && touchAt < shownAt) autoPage();
+    }).catch(function () { /* つながらない ときは そのまま */ });
+  }
+  if (PAGE) {
+    document.addEventListener("pointerdown", function () { touchAt = Date.now(); }, true);
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) { hiddenAt = Date.now(); return; }
+      shownAt = hiddenAt && Date.now() - hiddenAt > 60 * 1000 ? Date.now() : 0;
+      refreshPage();
+    });
+    setInterval(refreshPage, PAGE_MS);
+    setInterval(function () { if (Date.now() - B.lastTouch > IDLE_MS) autoPage(); }, 60 * 1000);
+    refreshPage();
   }
 
   // ---- 夜の 入れ替え ----
@@ -189,7 +261,7 @@
     // 置いた端末が つないだ スマホに 知らせる（api.js の lanServe）
     self: function () { return hasNew(); },
     // 歯車を 押したとき（settings.js）。おしらせを 出したら true（「設定を開く」で next）
-    popup: function (next) { return canInstall() && showPop(next); },
+    popup: function (next) { return (canInstall() || state === "page") && showPop(next); },
     auto: auto,
     render: render,
     // 確かめ用（PC で 見た目を 撮る）: Update.show("available", false)

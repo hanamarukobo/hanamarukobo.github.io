@@ -511,7 +511,11 @@
   }
   // 「がんばりチェック」（「みました」・すぎた日を 直す）は いちばん よく 使うので、どの 端末でも いちばん 左に して、ひらいたら まず そこを 見せる
   // Web 版では 予定を まだ よめないので、ボードの表示の 予定の 欄を 出さない
-  if (window.BoardApi.web) $("s-cal-group").hidden = true;
+  //   かわりに「まだ 出せません」と 書く（FAQ の「予定」も。2026-12-03）
+  if (window.BoardApi.web) {
+    $("s-cal-group").hidden = $("faq-cal").hidden = true;
+    $("s-cal-web").hidden = $("faq-cal-web").hidden = false;
+  }
   $("s-nav").addEventListener("click", function (ev) {
     var b = ev.target.closest("button");
     if (b && b.dataset.page) showTab(b.dataset.page);

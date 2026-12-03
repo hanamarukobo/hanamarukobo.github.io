@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="はなまるボード">
 <link rel="apple-touch-icon" href="icon-512.png">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=0.1.43">
 <!-- 大きさを 合わせる まで ボードを 隠す（app.js の fit が はずす。動かなくても 5秒で 出す） -->
 <script>document.documentElement.classList.add("unfit"); setTimeout(function () { document.documentElement.classList.remove("unfit"); }, 5000);</script>
 <script>window.goatcounter = { path: function () { return /[?&]pair=/.test(location.search) ? null : location.pathname || "/"; } };</script>
@@ -253,7 +253,11 @@
         <h3>傘の目安</h3>
         <p class="note s-rule">市区町村のあたりで1時間に1mm以上の雨の予報なら、「あめは ○じごろから」と出して傘をすすめます。分からないときは地域の降水確率で、50%以上で傘、30%以上で折りたたみ傘、雨が長い日や雪の日は長ぐつです。</p>
         </div>
-        <!-- 予定（カレンダー連携）。Web 版では まだ 読めないので 隠す（settings.js） -->
+        <!-- 予定（カレンダー連携）。Web 版では まだ 読めないので 隠し、かわりに 一言を 出す（settings.js。2026-12-03 入口が 見つからない という 声） -->
+        <div class="s-group" id="s-cal-web" hidden>
+        <h3>予定</h3>
+        <p class="note">ブラウザ版では、Google カレンダーの予定はまだ出せません。Android のアプリで出せます。</p>
+        </div>
         <div class="s-group" id="s-cal-group">
         <h3>予定の読み込み先 <button class="s-help-btn" id="s-cal-help-btn" aria-label="説明">？</button></h3>
         <div class="row">
@@ -615,7 +619,12 @@
               <p>単位はポイントです。「100ポイントで100円」のように、もくひょうの<span class="nw">ごほうび</span>をおこづかいにできます。設定の「子ども」→「もくひょう」で「おさいふに○円」を入れると、「こうかんした」のあとに、おさいふに入れるかを聞きます。</p></details>
           </details>
 
-          <details class="faq-cat"><summary>予定（カレンダー連携）</summary>
+          <details class="faq-cat" id="faq-cal-web" hidden><summary>予定（カレンダー連携）</summary>
+            <details><summary>Google カレンダーの予定を出したい</summary>
+              <p>ブラウザ版では、まだ出せません。Android のアプリなら、端末の Google カレンダーを選ぶだけで出せます。</p></details>
+          </details>
+
+          <details class="faq-cat" id="faq-cal"><summary>予定（カレンダー連携）</summary>
             <details><summary>あしたやその先の予定を見たい</summary>
               <p>予定の欄の ◀ ▶ を押すか、左右にスワイプすると、6日先まで見られます。</p></details>
             <details><summary>Google カレンダーの予定を出したい</summary>
@@ -657,7 +666,7 @@
 
           <details class="faq-cat"><summary>データ・設定</summary>
             <details><summary>⚙ がオレンジになっている</summary>
-              <p>「更新」と出ているときは、アプリの新しい版が出ています。⚙ を押して「OK」を押すと、Google Play の確認のあと、決まった時間（はじめは 4:00〜5:00）に更新します。すぐ更新するときは「今すぐ更新」を押してください。置いてある端末につないでいるスマホでは、置いてある端末（本体）で更新してください。</p>
+              <p>「更新」と出ているときは、新しい版が出ています。ブラウザで使っているときは、⚙ を押して「今すぐ更新」を押すと画面を読み直します（さわっていないときは自動で読み直します）。アプリでは、⚙ を押して「OK」を押すと、Google Play の確認のあと、決まった時間（はじめは 4:00〜5:00）に更新します。すぐ更新するときは「今すぐ更新」を押してください。置いてある端末につないでいるスマホでは、置いてある端末（本体）で更新してください。</p>
               <p>「アドレス」と出ているときは、置いてある端末のアドレスが変わりました。⚙ を押すと設定の「この端末」が開くので、iPhone などのブラウザで使っている人は、QR コードをもう一度読み取ってください。</p></details>
             <details><summary>アプリを自動で更新したい</summary>
               <p>置いて使う端末は、Play の自動更新が来にくいため、アプリが決まった時間に更新します。新しい版が出たら ⚙ を押して「OK」を押してください。時間帯は設定の「この端末」の「自動更新」で変えられます。最新の版かは、設定の「ヘルプ」の「更新を確認」で確かめられます。</p></details>
@@ -1010,45 +1019,45 @@
   </div>
 </div>
 
-<script src="config.js"></script>
-<script src="version.js"></script>
-<script src="palette.js"></script>
-<script src="words.js"></script>
-<script src="jma-areas.js"></script>
-<script src="area-select.js"></script>
-<script src="rain.js"></script>
-<script src="ical.js"></script>
-<script src="calpick.js"></script>
-<script src="holidays.js"></script>
-<script src="api.js"></script>
-<script src="datafile.js"></script>
-<script src="device.js"></script>
-<script src="drive.js"></script>
+<script src="config.js?v=0.1.43"></script>
+<script src="version.js?v=0.1.43"></script>
+<script src="palette.js?v=0.1.43"></script>
+<script src="words.js?v=0.1.43"></script>
+<script src="jma-areas.js?v=0.1.43"></script>
+<script src="area-select.js?v=0.1.43"></script>
+<script src="rain.js?v=0.1.43"></script>
+<script src="ical.js?v=0.1.43"></script>
+<script src="calpick.js?v=0.1.43"></script>
+<script src="holidays.js?v=0.1.43"></script>
+<script src="api.js?v=0.1.43"></script>
+<script src="datafile.js?v=0.1.43"></script>
+<script src="device.js?v=0.1.43"></script>
+<script src="drive.js?v=0.1.43"></script>
 <!-- ボード: board.js（土台）から app.js（起動）まで、この じゅんで 読む（わけは board.js の 先頭） -->
-<script src="photo.js"></script>
-<script src="board.js"></script>
-<script src="clock.js"></script>
-<script src="sleep.js"></script>
-<script src="settings.js"></script>
-<script src="swipe.js"></script>
-<script src="weather.js"></script>
-<script src="events.js"></script>
-<script src="app.js"></script>
-<script src="stairs.js"></script>
-<script src="kids.js"></script>
-<script src="wallet.js"></script>
-<script src="usage-cards.js"></script>
-<script src="setup.js"></script>
-<script src="drive-start.js"></script>
-<script src="tutorial.js"></script>
-<script src="guide.js"></script>
-<script src="qrcode.js"></script>
-<script src="contact.js"></script>
-<script src="pro.js"></script>
-<script src="remote.js"></script>
-<script src="update.js"></script>
-<script src="stats.js"></script>
+<script src="photo.js?v=0.1.43"></script>
+<script src="board.js?v=0.1.43"></script>
+<script src="clock.js?v=0.1.43"></script>
+<script src="sleep.js?v=0.1.43"></script>
+<script src="settings.js?v=0.1.43"></script>
+<script src="swipe.js?v=0.1.43"></script>
+<script src="weather.js?v=0.1.43"></script>
+<script src="events.js?v=0.1.43"></script>
+<script src="app.js?v=0.1.43"></script>
+<script src="stairs.js?v=0.1.43"></script>
+<script src="kids.js?v=0.1.43"></script>
+<script src="wallet.js?v=0.1.43"></script>
+<script src="usage-cards.js?v=0.1.43"></script>
+<script src="setup.js?v=0.1.43"></script>
+<script src="drive-start.js?v=0.1.43"></script>
+<script src="tutorial.js?v=0.1.43"></script>
+<script src="guide.js?v=0.1.43"></script>
+<script src="qrcode.js?v=0.1.43"></script>
+<script src="contact.js?v=0.1.43"></script>
+<script src="pro.js?v=0.1.43"></script>
+<script src="remote.js?v=0.1.43"></script>
+<script src="update.js?v=0.1.43"></script>
+<script src="stats.js?v=0.1.43"></script>
 <!-- 家の 外から 見る（見るだけ。いちばん 最後に 読んで、鍵・書く 操作を 断る） -->
-<script src="view.js"></script>
+<script src="view.js?v=0.1.43"></script>
 </body>
 </html>

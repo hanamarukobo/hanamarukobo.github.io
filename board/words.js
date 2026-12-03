@@ -450,6 +450,10 @@
     updReady: "新しい版の準備ができました",
     updToday: "今日",
     updTomorrow: "明日",
+    updPlayNote: "押すと、Google Play の確認が出ます。",
+    // ブラウザで 開いた 画面（読みなおす だけ）
+    updPageNote: "画面を読み直します。記録はそのままです。",
+    updPageSave: "画面を読み直します。変えた設定は、先に保存してください。",
     updOpenSettings: "設定を開く",
     updClose: "閉じる",
     updChecking: "確認しています…",
