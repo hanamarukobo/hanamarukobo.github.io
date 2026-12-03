@@ -73,11 +73,11 @@
             }).join("") + '</ul>' : '') + '</div>';
         }
         return '<label class="task"><input type="checkbox" data-kid="' + esc(k.id) + '" data-task="' + esc(t.id) + '"' +
-          (n ? " checked" : "") + '>' + esc(t.name) +
+          (n ? " checked" : "") + '><span class="tn">' + esc(t.name) +
           // 「いまから やる」を 押した やること（子どもが 自分から はじめた）
           ((e.starts || []).indexOf(t.id) >= 0 ? ' <small class="self">自分から始めた</small>' : "") +
           (t.repeat.type === "perweek" ? ' <small class="muted">週に' + t.repeat.n + '回・今週' + window.BoardApi.weekDone(state, t, k.id, date) + '回</small>' : "") +
-          '<span class="yen">' + u(yen) + '</span></label>';
+          '</span><span class="yen">' + u(yen) + '</span></label>';
       }).join("") || '<p class="muted">この日のやることはありません</p>';
       var need = list.filter(function (t) { return window.BoardApi.required(t, e); });
       var done = need.filter(function (t) { return taskCount(t, e) > 0; }).length;

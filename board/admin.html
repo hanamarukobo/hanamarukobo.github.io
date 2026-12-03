@@ -44,8 +44,9 @@
   .kid h3 { margin: 0; font-size: 18px; }
   .task { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px dashed var(--line); }
   .task:last-of-type { border-bottom: none; }
-  .task input { width: 22px; height: 22px; }
-  .task .yen { margin-left: auto; color: var(--muted); }
+  .task input { width: 22px; height: 22px; flex: none; }
+  .task .tn { flex: 1; min-width: 0; }   /* 名前と「自分から始めた」。せまいときは しるしが 次の 行へ（前は 名前が 3行に つぶれ、ポイントが はみ出した） */
+  .task .yen { margin-left: auto; color: var(--muted); flex: none; white-space: nowrap; }
   .task .self { color: var(--orange); font-weight: bold; white-space: nowrap; }
   .approve {
     width: 100%; margin-top: 10px; padding: 12px; font-size: 17px; font-weight: bold;
@@ -244,11 +245,11 @@
 </main>
 <div class="toast" id="toast"></div>
 
-<script src="config.js?v=0.1.44"></script>
-<script src="palette.js?v=0.1.44"></script>
-<script src="words.js?v=0.1.44"></script>
-<script src="api.js?v=0.1.44"></script>
-<script src="datafile.js?v=0.1.44"></script>
-<script src="admin.js?v=0.1.44"></script>
+<script src="config.js?v=0.1.45"></script>
+<script src="palette.js?v=0.1.45"></script>
+<script src="words.js?v=0.1.45"></script>
+<script src="api.js?v=0.1.45"></script>
+<script src="datafile.js?v=0.1.45"></script>
+<script src="admin.js?v=0.1.45"></script>
 </body>
 </html>

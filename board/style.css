@@ -348,6 +348,12 @@ body.night .advice .tile.need { background: #4a2f44; }
     linear-gradient(160deg, var(--bg1), var(--kid-soft));
   background-size: 28px 28px, 100% 100%;
 }
+/* 夜は 子どもの うすい 色（ほとんど 白）に しない。画面の ふちが 下へ 行くほど 白く 光って いた（2026-12-03 Redmi・iPlay） */
+body.night .kid-view {
+  background-image:
+    radial-gradient(var(--dot) 3px, transparent 3.5px),
+    linear-gradient(160deg, var(--bg1), var(--bg2));
+}
 .kid-view[hidden] { display: none; }
 .kv-board { position: relative; width: var(--bw, 960px); height: var(--bh, 480px); padding: 10px; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
 .kv-head { display: flex; align-items: center; gap: 12px; height: 48px; }
@@ -1089,8 +1095,9 @@ body.portrait .su-buttons button { padding: 8px 20px; }
   color: var(--text);
   max-width: 230px;
 }
-/* 予定の 読み込み先は「（おすすめ）」まで 見えるよう 幅を しぼらない */
-.settings #s-cal-type { max-width: none; flex: none; }
+/* 予定の 読み込み先は「（おすすめ）」まで 見えるよう 幅を しぼらない（スマホの 縦では 欄の 幅まで。はみ出して 横に 動いて いた。2026-12-03） */
+.settings #s-cal-type { max-width: 100%; flex: 0 1 auto; }
+body.adult-narrow .settings #s-cal-type { font-size: 15px; }
 .su-area { display: flex; gap: 16px; }
 .su-area select { font-size: 24px; padding: 8px 10px; max-width: none; flex: 1; }
 .su-note { color: var(--muted); font-size: 17px; margin-top: 14px; }
@@ -2448,11 +2455,14 @@ body:not(.portrait):not(.wide) .clock { font-size: 64px; }
 body.portrait:not(.tall) .today { grid-template-columns: auto auto auto auto; grid-template-areas: "month day wd clock"; justify-content: center; align-items: center; column-gap: 8px; padding: 6px 14px; }
 body.portrait:not(.tall) .month { grid-area: month; align-self: end; margin: 0 0 8px; font-size: 28px; white-space: nowrap; }
 body.portrait:not(.tall) .day { grid-area: day; margin: 0; line-height: 1; white-space: nowrap; }
+/* 長い 読み（みっか・じゅうよっか など）は「日」の 右へ のびるので、曜日の 札に かからない ように その日だけ あける（2026-12-03） */
+body.portrait:not(.tall) .day:has(.du-rt.long) { margin-right: 14px; }
 body.portrait:not(.tall) .day #day { font-size: 68px; }
 body.portrait:not(.tall) .day .unit { font-size: 26px; }
 body.portrait:not(.tall) .wd-row { grid-area: wd; }
 body.portrait:not(.tall) .weekday { margin: 0; font-size: 19px; padding: 2px 12px; white-space: nowrap; }
 body.portrait:not(.tall) .clock { grid-area: clock; margin: 0 0 0 36px; font-size: 64px; line-height: 1; white-space: nowrap; }
+body.portrait:not(.tall) .today:has(.du-rt.long) .clock { margin-left: 22px; }  /* 上で あけた 分（全体の 幅は かえない） */
 body.portrait:not(.tall) .clock.analog { width: 80px; height: 80px; }
 body.portrait:not(.tall) .greeting { display: none; }
 /* 縦の タブレット: 予定は 3件ぶんまで、のこりは がんばりカレンダー */
