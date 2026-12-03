@@ -117,6 +117,21 @@
 
   fit();
   window.addEventListener("resize", fit);
+  // 回したとき、途中の 大きさで 知らせが 来て、落ち着いた あとに 来ない ことが ある（2026-12-03 iPad。横なのに 縦の 組みの まま だった）。
+  //   1秒ごとに 見て、組んだ ときの 大きさと ちがう ままが 2回 続いたら 組みなおす。
+  //   文字を 入れて いて 高さだけ ちぢんだ とき（キーボード。がんばり管理の iframe の 中も）は 組みなおさない
+  var offSize = "";
+  function typing() {
+    var e = document.activeElement;
+    return !!e && /^(INPUT|TEXTAREA|SELECT|IFRAME)$/.test(e.tagName);
+  }
+  setInterval(function () {
+    var w = window.innerWidth, h = window.innerHeight, now = w + "x" + h;
+    if (!w || !h || (w === fitWidth && (h === fitHeight || (h < fitHeight && typing())))) { offSize = ""; return; }
+    if (now !== offSize) { offSize = now; return; }
+    offSize = "";
+    fit(true);
+  }, 1000);
   window.addEventListener("board:insets", function (ev) { setSafe(ev.detail); fit(true); });
   B.tick();
   setInterval(B.tick, 1000);

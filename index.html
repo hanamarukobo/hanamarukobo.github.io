@@ -5,18 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>はなまるボード</title>
 <meta name="color-scheme" content="light">
-<meta name="description" content="はなまるボード。今日がわかる。自分でできる。「着替えた？」「傘持った？」毎朝の声かけを、少しでも減らしたくて作っています。子どもが自分で今日を見て動けるボードです。余ったタブレットでも、スマホ1台からでも。">
+<meta name="description" content="はなまるボードは、お子さんの自立を応援します。天気・予定・やることがひと目でわかり、朝も帰ってからも、まずこれを見れば自分で動けるボードです。スマホ1台からでも、余ったタブレットを置いても。">
 <link rel="icon" href="img/icon.png">
 <!-- リンクを貼ったときのカード（2026-11-26。画像は EchoMonitor の docs/store/ogp.html で撮る） -->
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="はなまるボード">
 <meta property="og:title" content="はなまるボード">
-<meta property="og:description" content="今日がわかる。自分でできる。「着替えた？」「傘持った？」毎朝の声かけを、少しでも減らしたくて作っています。子どもが自分で今日を見て動けるボードです。">
+<meta property="og:description" content="お子さんの自立を応援します。「着替えた？」「傘持った？」毎朝の声かけを、少しでも減らしたくて作りました。朝も帰ってからも、まずこれを見れば自分で動けるボードです。">
 <meta property="og:url" content="https://hanamarukobo.github.io/">
-<meta property="og:image" content="https://hanamarukobo.github.io/img/ogp.png">
+<meta property="og:image" content="https://hanamarukobo.github.io/img/ogp.png?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="はなまるボード。今日がわかる。自分でできる。リビングのタブレットを女の子が押している絵">
+<meta property="og:image:alt" content="はなまるボード。お子さんの自立を応援します。リビングのタブレットを女の子が押している絵">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
@@ -170,8 +170,7 @@ footer{background:linear-gradient(135deg,#fdf0cf,#fce6d2)}
 .logo{width:68px;height:68px;border-radius:18px;box-shadow:0 4px 0 rgba(240,138,60,.3);display:block;margin-bottom:var(--s3)}
 .hero-girl,.demo-cue{display:none}
 .hero h1{font-size:min(2.7em,calc((100vw - 112px)*.55/8.6));line-height:1.15;letter-spacing:.04em;margin:0}
-.hero .copy{margin:var(--s1) 0 0;color:var(--accent-d);font-weight:700;font-family:var(--hf);white-space:nowrap;font-size:min(1.3em,calc((100vw - 112px)*.55/16));line-height:1.5}
-.copy::after{content:" ✿";color:#e8913a;font-size:.8em}
+.hero .copy{margin:var(--s1) 0 0;color:var(--accent-d);font-weight:700;font-family:var(--hf);white-space:nowrap;font-size:min(1.51em,calc((100vw - 112px)*.55/15.3));line-height:1.5}
 .copy span,.lead span{display:inline-block}
 /* 札（11-28）: ボタンに見えない、緑のチェックと灰色の文字。基本無料だけ太く */
 .free{list-style:none;padding:0;margin:var(--s3) 0 0;display:flex;flex-wrap:wrap;gap:0 var(--s4)}
@@ -216,8 +215,7 @@ footer{background:linear-gradient(135deg,#fdf0cf,#fce6d2)}
  .logo{width:48px;height:48px;border-radius:13px;margin:var(--s1) 0 0}
  .hero-girl{display:block;width:var(--g);height:auto;margin:-6px 0 -4px;pointer-events:none}
  .hero h1{font-size:min(2.35em,calc((100vw - 72px)/8.6));margin:0}
- .hero .copy{font-size:min(1.2em,calc((100vw - 72px)/15))}
- .copy::after{content:none}/* 絵を出すスマホでは花を出さない（11-26・11-28） */
+ .hero .copy{font-size:min(1.29em,calc((100vw - 72px)/15.2))}/* 名前と一言の幅をそろえる（12-03） */
  .free{margin-top:var(--s2)}
  .voices{margin-top:var(--s4)}
  .bubble.b2{margin-top:var(--s2)}
@@ -239,12 +237,12 @@ footer{background:linear-gradient(135deg,#fdf0cf,#fce6d2)}
     <div class="hero-text">
       <div class="brand"><img class="logo" src="img/icon.png" alt=""><img class="hero-girl" src="img/hero.webp" alt="" width="917" height="849"></div>
       <h1>はなまるボード</h1>
-      <p class="copy"><span>今日がわかる。</span><span>自分でできる。</span></p>
+      <p class="copy"><span>お子さんの自立を</span><span>応援します</span></p>
       <ul class="free" aria-label="料金など"><li class="main">基本無料</li><li>広告なし</li><li>登録なし</li></ul>
       <div class="voices" aria-label="おうちの人の毎朝の声"><p class="bubble b1">着替えた？</p><p class="bubble b2">傘持った？</p></div>
       <p class="lead"><span>毎朝の声かけを、</span><span>少しでも減らしたくて</span><span>作りました。</span></p>
-      <p class="lead"><span>天気・予定・やることが</span><span>ひと目でわかり、</span><span>子どもが</span><span>自分で動ける</span><span>ボードです。</span></p>
-      <p class="lead"><span>余ったタブレットでも、</span><span>スマホ1台でも。</span></p>
+      <p class="lead"><span>朝も 帰ってからも、</span><span>まずこれを見れば、</span><span>自分で動ける。</span></p>
+      <p class="lead"><span>スマホ1台からでも、</span><span>余ったタブレットを置いても。</span></p>
       <p class="hero-cta"><a class="btn to-android" href="join.html"><b>Android</b><small>テスト版に参加</small></a><a class="btn sub" href="#start"><b>iPhone・iPad・PC</b><small>すぐに試す</small></a></p>
     </div>
     <div class="hero-art">
@@ -274,7 +272,7 @@ footer{background:linear-gradient(135deg,#fdf0cf,#fce6d2)}
     </div>
   </header>
   <aside class="news" aria-label="最新のお知らせ"><b>最新のお知らせ</b><ul>
-    <li><time datetime="2026-12-03">12/3</time>ブラウザ版を開いたままでも、新しい版に自動で切り替わるようにしました。今お使いの方は、一度閉じて開き直してください（0.1.43）</li>
+    <li><time datetime="2026-12-03">12/3</time>ブラウザ版を開いたままでも、新しい版に自動で切り替わるようにしました。iPad を回したときの表示の崩れも直しました。今お使いの方は、一度閉じて開き直してください（0.1.44）</li>
     <li><time datetime="2026-12-03">12/3</time>Android のアプリでも Google ドライブに控えられるようになりました。控えは家の外のスマホから閲覧のみで見られます（0.1.42）</li>
   </ul></aside>
 
