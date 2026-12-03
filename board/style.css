@@ -454,7 +454,7 @@ body.night .kv-goal-chg { background: transparent; }
 .gp-item > .ico { width: 48px; height: 48px; flex: none; }
 .gp-mid { flex: 1; min-width: 0; }
 .gp-name { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; font-size: 19px; font-weight: 700; color: #5a4030; }
-.gp-name > span { min-width: 0; overflow-wrap: anywhere; }
+.gp-name > span { min-width: 0; word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; }
 .gp-name small { flex: none; font-size: 15px; color: #b07a00; }
 .gp-name small .ico { width: 1.1em; height: 1.1em; vertical-align: -0.15em; }
 .gp-item .kv-gauge { margin-top: 4px; }
@@ -560,6 +560,7 @@ body.night .kv-gauge .kg-track { background: rgba(255, 255, 255, 0.15); }
 .settings .s-goals .g-del { flex: none; }
 /* せまい 画面（スマホの 縦）: 1段目 絵・名前・×、2段目 ポイント・おさいふ */
 body.adult-narrow .settings .s-goals .g-menu li { padding: 6px; border-radius: 12px; background: #fff7f2; }
+body.night.adult-narrow .settings .s-goals .g-menu li { background: rgba(255, 255, 255, 0.06); }  /* 夜に クリーム色の まま で 白い 字が 読めなかった（2026-12-04） */
 body.adult-narrow .settings .s-goals .g-text { flex: 1 1 calc(100% - 120px); min-width: 0; order: 1; }
 body.adult-narrow .settings .s-goals .g-del { order: 2; }
 body.adult-narrow .settings .s-goals .g-pt { order: 3; }
@@ -1582,6 +1583,7 @@ body.portrait .tu-board { height: min(720px, calc(var(--bh, 960px) - 40px)); }
 .settings .s-qr svg { display: block; width: 100%; height: 100%; }
 .settings .s-qr-url { font-size: 17px; font-weight: 700; margin: 6px 0 0; word-break: break-all; }
 .settings .s-qr-url:empty { display: none; }
+body.adult-narrow .settings #s-privacy-url { font-size: 15px; }  /* 最後の「ml」だけ 折れない ように */
 .settings .s-qr-url a { color: inherit; }
 .settings .s-contact-info { font-size: 15px; color: var(--muted); margin-top: 8px; line-height: 1.6; }
 .settings .s-qr-row .note { margin-top: 0; }
@@ -1623,6 +1625,8 @@ body:not(.portrait) .tu-board.for-parent.has-preview .tu-text { font-size: 18px;
 .kv-status .kv-approve { border: 3px solid #2f9a62; background: #fff; color: #2f9a62; }
 .kv-status .kv-undo { font-size: 14px; padding: 2px 14px; border: 2px solid currentColor; background: transparent; color: inherit; opacity: 0.7; }
 body.night .kv-status .kv-approve { background: transparent; color: #6fd39b; border-color: #6fd39b; }
+/* 送って いる 間と おわって 1びょう（2度押しを 受けない。kids.js の gate・actOff。2026-12-04） */
+.kv-status .kv-approve:disabled, .kv-status .kv-undo:disabled, .kv-exchange:disabled, .wl-pop-btns button:disabled, #qk-ok:disabled { opacity: 0.35; cursor: default; }
 
 /* はじめての 設定: 使い方（置く・スマホだけ → 1台・2台） */
 .su-q { font-weight: 700; margin: 0 0 6px; }
@@ -1787,6 +1791,7 @@ body:not(.portrait) .settings .s-head { gap: 10px; }
 .su-board { position: relative; }
 .su-close { position: absolute; top: 14px; right: 16px; }
 .su-close[hidden] { display: none; }
+body.adult-narrow #su-close { top: 4px; right: 8px; }  /* せまい 画面で 下の 注意の 箱の 角に 重なった */
 .su-count { margin: 0 0 2px; font-size: 15px; color: var(--muted); }
 .su-times { display: flex; flex-direction: column; gap: 8px; font-size: 20px; }
 .su-times > div { display: flex; align-items: center; gap: 10px; }
@@ -2162,6 +2167,8 @@ body:not(.portrait) .tu-hide { grid-column: 4; grid-row: 1; justify-self: end; w
 .settings .pro-status b { display: block; font-size: 18px; }
 .settings .pro-status.on { background: var(--cream); }
 .settings .pro-grow { margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--muted); }   /* 「いまは拡張中」（ふえると 約束は しない。11-22） */
+body.adult-narrow .settings h3:has(> .pro-grow) { flex-wrap: wrap; gap: 0; }
+body.adult-narrow .settings .pro-grow { flex: none; width: 100%; margin-left: 0; white-space: nowrap; }  /* せまい 画面は 見出しの 下に 1行で（2行に 折れた。2026-12-04） */
 .settings .pro-features { list-style: none; margin: 0 0 6px; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 body.portrait .settings .pro-features { grid-template-columns: minmax(0, 1fr); }
 .settings .pro-features li { display: flex; gap: 10px; align-items: flex-start; border: 2px solid #f0dcd4; border-radius: 16px; padding: 8px 12px; }
@@ -2214,7 +2221,8 @@ body.portrait .settings .pro-features { grid-template-columns: minmax(0, 1fr); }
 /* 入口は 見出しの きりかえ［がんばり｜おさいふ］（.kv-tabs）。おさいふの ときも 見出しは そのまま */
 .kid-view.wallet-mode .kv-body:not(.wl-body) { display: none; }
 .wl-body[hidden] { display: none; }
-.wl-card { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; min-height: 0; }
+/* min-width: 0: 大きい 金額で 左の 列が ふくらみ、右の 列が 画面の 外へ 切れた（2026-12-04）。大きい 金額の 字は wallet.js の fitLine が 小さく する */
+.wl-card { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; min-width: 0; min-height: 0; }
 .wl-head { display: flex; align-items: center; gap: 10px; }
 .wl-head h2 { margin: 0; font-size: 22px; color: var(--orange); white-space: nowrap; }
 .wl-wants, .wl-log { list-style: none; margin: 0; padding: 0; flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
@@ -2230,7 +2238,7 @@ body.portrait .settings .pro-features { grid-template-columns: minmax(0, 1fr); }
 .wl-want.can .wl-track { box-shadow: inset 0 0 0 2px #7fd19b; }
 .wl-want.can .wl-fill { background: #7fd19b; }
 .wl-want.can .pr, .wl-want.can .wl-left { color: #2e8b57; }
-.wl-bal { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.wl-bal { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .wl-pocket { border-radius: 16px; padding: 8px 14px; background: #fff3ea; min-width: 0; }
 .wl-pocket.kept { background: #eef4ff; }
 .wl-pocket .lb { font-size: 15px; font-weight: 700; color: var(--muted); }
@@ -2376,6 +2384,7 @@ body.tall .kids { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-ro
 body.tall .kids:not(:has(> .kid-btn:nth-child(2))) { grid-template-columns: minmax(0, 1fr); }
 body.tall .kids .kid-btn { padding: 16px 22px 12px; border-radius: 24px; gap: 8px; }
 body.tall .kids .kid-btn .name { font-size: 32px !important; } /* kids.js の fitNames は 横 4列の ときの 大きさで はかるので 上書き */
+body.tall .kids .kid-btn .name.long { max-width: calc(100% - 28px); }
 body.tall .kids .kid-btn .state { display: inline-block; font-size: 19px; }
 body.tall .kids.mode-row .kid-btn .badge { width: 54px; height: 54px; font-size: 32px; top: -10px; right: -8px; }
 body.tall .kids.mode-row .kid-btn .title-badge { height: 32px; top: -12px; left: -8px; font-size: 18px; }
@@ -2514,6 +2523,8 @@ body.wide .settings #s-error:empty { min-height: 0; }
   padding: 10px 18px; border-radius: 14px; background: rgba(40, 40, 48, 0.92); color: #fff; font-size: 16px; font-weight: 700; text-align: center; pointer-events: none;
 }
 .view-toast[hidden] { display: none; }
+/* 保存できなかった ときの 知らせ（kids.js の note）。下の「みました」の 帯に かからない 高さに */
+#kid-note { bottom: calc(84px + var(--sa-b, 0px)); width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; }
 .view-start .su-board { min-height: 0; }
 .view-start .su-cards button b { font-size: 21px; }
 .view-start .su-cards button:disabled { opacity: 0.5; }

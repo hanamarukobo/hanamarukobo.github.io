@@ -97,8 +97,8 @@
     return dd >= 1 ? dd : null;
   }
 
-  // くりかえしの 開始時刻を 順に 出す（to をこえたら やめる）
-  function occurrences(ev, to) {
+  // くりかえしの 開始時刻を 順に 出す（to をこえたら やめる）。from より 前に 終わる 回は 使わない
+  function occurrences(ev, from, to) {
     var r = ev.rrule, start = ev.start, out = [], n = 0;
     function push(d) {
       if (d < start) return true;
@@ -109,8 +109,14 @@
       out.push(d);
       return true;
     }
-    var y = start.getFullYear(), mo = start.getMonth(), i, k;
-    for (i = 0; i < MAX_ITER; i++) {
+    var y = start.getFullYear(), mo = start.getMonth(), i, k, i0 = 0;
+    // 毎日は from の 近くまで 飛ばす（2026-12-04。5年半より 前に 始まった ものは MAX_ITER 回で 今日に とどかず 出なかった）。
+    //   1回に 1つなので、COUNT の 数は 飛ばした 回の 数と 同じ。夏時間などの ずれの 分 2回 手前から
+    if (r.freq === "DAILY") {
+      i0 = Math.max(0, Math.floor((from - (ev.end - start) - start) / DAY / r.interval) - 2);
+      n = i0;
+    }
+    for (i = i0; i < i0 + MAX_ITER; i++) {
       var batch = [];
       if (r.freq === "DAILY") {
         batch.push(sameTime(start, y, mo, start.getDate() + i * r.interval));
@@ -151,7 +157,7 @@
       all.forEach(function (ev) {
         if (ev.cancelled) return;
         var len = ev.end - ev.start;
-        var starts = ev.rrule && !ev.recurrenceId ? occurrences(ev, to) : [ev.start];
+        var starts = ev.rrule && !ev.recurrenceId ? occurrences(ev, from, to) : [ev.start];
         starts.forEach(function (s) {
           var t = s.getTime();
           if (ev.exdates.indexOf(t) >= 0) return;

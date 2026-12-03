@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="はなまるボード">
 <link rel="apple-touch-icon" href="icon-512.png">
-<link rel="stylesheet" href="style.css?v=0.1.46">
+<link rel="stylesheet" href="style.css?v=0.1.47">
 <!-- 大きさを 合わせる まで ボードを 隠す（app.js の fit が はずす。動かなくても 5秒で 出す） -->
 <script>document.documentElement.classList.add("unfit"); setTimeout(function () { document.documentElement.classList.remove("unfit"); }, 5000);</script>
 <script>window.goatcounter = { path: function () { return /[?&]pair=/.test(location.search) ? null : location.pathname || "/"; } };</script>
@@ -276,7 +276,7 @@
           <p><b>URL を貼る</b>：Google カレンダーなどの「iCal 形式の URL」を貼って使います。Google カレンダーなら、パソコンで 設定 → 予定を出したいカレンダー →「カレンダーの統合」の「iCal 形式の非公開 URL」をコピーします。Google Apps Script で自分で用意した中継の URL も、そのまま貼れます（どちらかは URL から見分けます）。</p>
           <p>URL を知っている人は誰でも予定を見られます。ほかの人に教えないでください。</p>
         </div>
-        <p class="note" id="s-cal-note">URL はこの端末の中だけに保存します。「使わない」にすると、ボードの予定の欄がなくなります。</p>
+        <p class="note" id="s-cal-note">URL は、はなまる工房には送りません（Google ドライブに控えたときは、控えにも入ります）。「使わない」にすると、ボードの予定の欄がなくなります。</p>
         <h3>予定の時刻</h3>
         <div class="row"><label><input type="checkbox" id="s-event-time"> 予定の時刻（何時から何時まで）を表示する</label></div>
         </div>
@@ -671,7 +671,7 @@
             <details><summary>アプリを自動で更新したい</summary>
               <p>置いて使う端末は、Play の自動更新が来にくいため、アプリが決まった時間に更新します。新しい版が出たら ⚙ を押して「OK」を押してください。時間帯は設定の「この端末」の「自動更新」で変えられます。最新の版かは、設定の「ヘルプ」の「更新を確認」で確かめられます。</p></details>
             <details><summary>データはどこに保存される？</summary>
-              <p>記録や設定は、基本はこの端末の中に保存します。Google ドライブとつないだときだけ、お使いの Google ドライブに控えます（はなまる工房には送りません）。くわしくは、このページのいちばん下の「プライバシーポリシー」をご覧ください。</p></details>
+              <p>記録や設定は、基本はこの端末の中に保存します。Google ドライブとつないだときだけ、お使いの Google ドライブにも控えます（予定の URL や鍵の番号も入ります。はなまる工房には送りません）。くわしくは、このページのいちばん下の「プライバシーポリシー」をご覧ください。</p></details>
             <!-- 家の 外から 見る（見るだけ。view.js。Drive.canView の ときだけ 出す。settings.js）。子どもにも 隠さない（2026-11-27 社長） -->
             <details id="faq-view" hidden><summary>家の外から見たい</summary>
               <p>置いてある端末（ボード）の設定「おうちの人」→「Google ドライブの控え」でつなぐと、お使いの Google ドライブに写しを置きます（写しは、記録が変わってから30分ほどで新しくなります）。家の外では、設定の「この端末」→「家の外から見る」で、ボードとつないだのと同じ Google アカウントでつなぐと、ホーム・がんばりカレンダー・おさいふを閲覧のみで開けます。一度選んだ写しは、次からすぐ開きます（帯の「ほかの写し」で選び直せます）。写しは、開いたときと「読み直す」を押したときに読みます。</p>
@@ -939,7 +939,7 @@
       <div id="su-cal-box" hidden>
         <input type="url" id="su-cal-url" placeholder="https://calendar.google.com/…/basic.ics">
         <p class="su-warn" id="su-cal-warn" hidden></p>
-        <p class="su-note">パソコンの Google カレンダーで、設定 → 予定を出したいカレンダー →「カレンダーの統合」の「iCal 形式の非公開 URL」をコピーして貼ります。URL はこの端末の中だけに保存します。</p>
+        <p class="su-note">パソコンの Google カレンダーで、設定 → 予定を出したいカレンダー →「カレンダーの統合」の「iCal 形式の非公開 URL」をコピーして貼ります。URL は、はなまる工房には送りません（Google ドライブに控えたときは、控えにも入ります）。</p>
       </div>
     </section>
     <p class="su-error" id="su-error"></p>
@@ -1005,6 +1005,7 @@
   </span>
 </div>
 <div class="view-toast" id="view-toast" role="status" hidden></div>
+<div class="view-toast" id="kid-note" role="status" hidden></div>
 <div class="setup view-start" id="view-start" hidden>
   <div class="su-board">
     <section class="su-step">
@@ -1019,45 +1020,45 @@
   </div>
 </div>
 
-<script src="config.js?v=0.1.46"></script>
-<script src="version.js?v=0.1.46"></script>
-<script src="palette.js?v=0.1.46"></script>
-<script src="words.js?v=0.1.46"></script>
-<script src="jma-areas.js?v=0.1.46"></script>
-<script src="area-select.js?v=0.1.46"></script>
-<script src="rain.js?v=0.1.46"></script>
-<script src="ical.js?v=0.1.46"></script>
-<script src="calpick.js?v=0.1.46"></script>
-<script src="holidays.js?v=0.1.46"></script>
-<script src="api.js?v=0.1.46"></script>
-<script src="datafile.js?v=0.1.46"></script>
-<script src="device.js?v=0.1.46"></script>
-<script src="drive.js?v=0.1.46"></script>
+<script src="config.js?v=0.1.47"></script>
+<script src="version.js?v=0.1.47"></script>
+<script src="palette.js?v=0.1.47"></script>
+<script src="words.js?v=0.1.47"></script>
+<script src="jma-areas.js?v=0.1.47"></script>
+<script src="area-select.js?v=0.1.47"></script>
+<script src="rain.js?v=0.1.47"></script>
+<script src="ical.js?v=0.1.47"></script>
+<script src="calpick.js?v=0.1.47"></script>
+<script src="holidays.js?v=0.1.47"></script>
+<script src="api.js?v=0.1.47"></script>
+<script src="datafile.js?v=0.1.47"></script>
+<script src="device.js?v=0.1.47"></script>
+<script src="drive.js?v=0.1.47"></script>
 <!-- ボード: board.js（土台）から app.js（起動）まで、この じゅんで 読む（わけは board.js の 先頭） -->
-<script src="photo.js?v=0.1.46"></script>
-<script src="board.js?v=0.1.46"></script>
-<script src="clock.js?v=0.1.46"></script>
-<script src="sleep.js?v=0.1.46"></script>
-<script src="settings.js?v=0.1.46"></script>
-<script src="swipe.js?v=0.1.46"></script>
-<script src="weather.js?v=0.1.46"></script>
-<script src="events.js?v=0.1.46"></script>
-<script src="app.js?v=0.1.46"></script>
-<script src="stairs.js?v=0.1.46"></script>
-<script src="kids.js?v=0.1.46"></script>
-<script src="wallet.js?v=0.1.46"></script>
-<script src="usage-cards.js?v=0.1.46"></script>
-<script src="setup.js?v=0.1.46"></script>
-<script src="drive-start.js?v=0.1.46"></script>
-<script src="tutorial.js?v=0.1.46"></script>
-<script src="guide.js?v=0.1.46"></script>
-<script src="qrcode.js?v=0.1.46"></script>
-<script src="contact.js?v=0.1.46"></script>
-<script src="pro.js?v=0.1.46"></script>
-<script src="remote.js?v=0.1.46"></script>
-<script src="update.js?v=0.1.46"></script>
-<script src="stats.js?v=0.1.46"></script>
+<script src="photo.js?v=0.1.47"></script>
+<script src="board.js?v=0.1.47"></script>
+<script src="clock.js?v=0.1.47"></script>
+<script src="sleep.js?v=0.1.47"></script>
+<script src="settings.js?v=0.1.47"></script>
+<script src="swipe.js?v=0.1.47"></script>
+<script src="weather.js?v=0.1.47"></script>
+<script src="events.js?v=0.1.47"></script>
+<script src="app.js?v=0.1.47"></script>
+<script src="stairs.js?v=0.1.47"></script>
+<script src="kids.js?v=0.1.47"></script>
+<script src="wallet.js?v=0.1.47"></script>
+<script src="usage-cards.js?v=0.1.47"></script>
+<script src="setup.js?v=0.1.47"></script>
+<script src="drive-start.js?v=0.1.47"></script>
+<script src="tutorial.js?v=0.1.47"></script>
+<script src="guide.js?v=0.1.47"></script>
+<script src="qrcode.js?v=0.1.47"></script>
+<script src="contact.js?v=0.1.47"></script>
+<script src="pro.js?v=0.1.47"></script>
+<script src="remote.js?v=0.1.47"></script>
+<script src="update.js?v=0.1.47"></script>
+<script src="stats.js?v=0.1.47"></script>
 <!-- 家の 外から 見る（見るだけ。いちばん 最後に 読んで、鍵・書く 操作を 断る） -->
-<script src="view.js?v=0.1.46"></script>
+<script src="view.js?v=0.1.47"></script>
 </body>
 </html>

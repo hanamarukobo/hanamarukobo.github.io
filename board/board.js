@@ -46,7 +46,8 @@
   }
   // curSec は いま かいている ところ（renderDate / renderWeather / renderEvents が きりかえる）
   function W(key, vars) {
-    var v = Object.assign({ parent: B.parentName }, vars || {});
+    // 呼び方は 文字として 入れる（この ことばは innerHTML に 入る。words.js は そのまま 差しこむだけ。2026-12-04）
+    var v = Object.assign({ parent: escapeHtml(B.parentName) }, vars || {});
     return window.Words.t(key, levelFor(B.curSec), v);
   }
 
@@ -194,6 +195,9 @@
     if (shown("settings")) return press("s-cancel");
     if (shown("bundle-view")) return press("bdv-close");
     if (shown("grad-view")) return press("grv-close");
+    // ごほうびを えらぶ 窓（kids.js）だけ 閉じる（子どもの 画面ごと 閉じて いた。2026-12-04）
+    var gp = document.querySelector(".gp-veil .gp-close");
+    if (gp) { gp.click(); return "closed"; }
     if (shown("kid-view")) return press($("kid-view").classList.contains("wallet-mode") ? "kv-tab-cal" : "kv-close");
     if (shown("sleep")) { if (B.updateSleep) B.updateSleep(new Date()); return "closed"; }
     return askExit(home);

@@ -67,6 +67,9 @@
     el.hidden = !on;
   }
 
+  // 設定は 10分 さわらなければ 閉じる（settings.js の idleClose。書きかけが あれば 閉じない。2026-12-04）。置いた 端末だけ（スマホは 端末が 画面を 消す）
+  var SETTINGS_MS = 10 * 60 * 1000;
+
   function updateSleep(now) {
     // Web 版も 同じ（ブラウザは 画面を つけて おけず 明るさも 変えられないので、黒い 画面を かぶせる だけに なって しまう。
     //   説明の 途中で 急に 真っ暗に なった。2026-11-21 社長）
@@ -86,7 +89,13 @@
     // はじめて（まだ 設定して いない）ときの 説明も 暗くしない。読んでいる 途中で 1分たつと 暗くなって 説明が 閉じていた（2026-11-21）。
     //   2回目からの「説明を見る」は 今のまま（だれも 閉じないと 一日中 明るいままに なるため）
     var firstTour = !$("tutorial").hidden && window.BoardApi.needsSetup();
-    var force = !$("settings").hidden || !$("setup").hidden || firstTour || inAlwaysOn(now);
+    if (!$("settings").hidden && B.idleSettings && Date.now() - B.lastTouch > SETTINGS_MS) B.idleSettings();
+    // 「一緒に試す」の 窓と ガイドの 間も 暗くしない（窓だけ 残って 真っ黒に なり、手順が 勝手に すすんだ。2026-12-04）。10分で 自分で 片づく（guide.js）
+    var guide = !!window.Guide && window.Guide.active();
+    var force = !$("settings").hidden || !$("setup").hidden || firstTour || guide || inAlwaysOn(now);
+    var left = B.display.idleMinutes * 60 * 1000 - (Date.now() - B.lastTouch);
+    // 鍵の 窓は 暗くなる ときに 閉じる（窓だけ 黒い 画面に 残って いた。2026-12-04）
+    if (!force && left <= 0 && !$("lock").hidden) window.ParentLock.close();
     if (powerMode() === "sleep") {
       // 黒い画面は 出さず、つけておく時間の ほかは 端末に まかせて スリープさせる
       setKeepOn(force);
@@ -110,7 +119,6 @@
     if (front !== (wakeAt || 0)) { wakeAt = front || null; window.EchoBoard.scheduleWake(front); }
     setKeepOn(true);
     // つかいかたが ひらいたままでも 時間に なったら 消す（だれも とじないと 一日中 明るいままに なるため。はじめての ときは 上の firstTour）
-    var left = B.display.idleMinutes * 60 * 1000 - (Date.now() - B.lastTouch);
     var awake = force || left > 0;
     setSoon(!force && awake && left <= SOON_MS);
     if (B.sleeping === !awake) return;
@@ -127,8 +135,25 @@
     B.lastTouch = Date.now();
     updateSleep(new Date());
   });
+  // 黒い 画面を 起こした タップの click は 捨てる（黒い 画面が 先に 消えるので、下の 子どもの カード・歯車が 押されて いた。2026-12-04）。
+  //   捨てるのは その 1回だけ: 次に さわった とき・指を はなして しばらくで やめる（長押し・スワイプは click が 来ないので、次の タップを 捨てない ように）
+  var woke = false, wokeT = null;
+  window.addEventListener("click", function (ev) {
+    if (!woke || !ev.isTrusted) return;
+    woke = false;
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+  }, true);
+  ["pointerup", "pointercancel"].forEach(function (type) {
+    document.addEventListener(type, function () {
+      if (!woke) return;
+      clearTimeout(wokeT);
+      wokeT = setTimeout(function () { woke = false; }, 500);
+    }, true);
+  });
   ["pointerdown", "input"].forEach(function (type) {
     document.addEventListener(type, function () {
+      if (type === "pointerdown") { clearTimeout(wokeT); woke = B.sleeping === true; }
       B.lastTouch = Date.now();
       updateSleep(new Date());
     }, true);

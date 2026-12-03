@@ -189,18 +189,39 @@
       render();
     });
   }
-  // サイトの ファイルは ブラウザが 10分 おぼえて いるので、ページを 取りなおしてから 読みなおす（部品は ?v=版 で かわる。build-web.ps1）
-  function reloadPage() {
-    function go() { location.reload(); }
-    if (!api.web) return go();
-    var pages = [location.pathname, "admin.html?embed=1&only=tasks", "admin.html?embed=1&only=day"];
+  // サイトの ファイルは ブラウザが 10分 おぼえて いるので、ページを 取りなおしてから 読みなおす（部品は ?v=版 で かわる。build-web.ps1）。
+  //   ページが 取れなければ 読みなおさない（つながらない ときに 読みなおすと ブラウザの エラーの 画面に なり、ホーム画面に 追加した 形では 戻せない。
+  //   QR で 開いた ブラウザも。2026-12-04）。auto（自分で 読みなおす）は だまって 次の 機会に。押した ときは 一言
+  var reloading = false;
+  function reloadPage(auto) {
+    if (reloading) return;
+    reloading = true;
+    var t0 = Date.now(), pages = [location.pathname].concat(api.web ? ["admin.html?embed=1&only=tasks", "admin.html?embed=1&only=day"] : []);
     Promise.race([
       Promise.all(pages.map(function (u) {
-        return fetch(u, { cache: "reload" }).then(function (r) { return r.text(); }).catch(function () { /* 取れなくても 読みなおす */ });
-      })),
-      new Promise(function (r) { setTimeout(r, 8000); }),
-    ]).then(go);
+        return fetch(u, { cache: "reload" }).then(function (r) {
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          return r.text();
+        });
+      })).then(function () { return true; }),
+      new Promise(function (r) { setTimeout(r, auto ? 8000 : 20000); }),
+    ]).catch(function () { return false; }).then(function (ok) {
+      reloading = false;
+      if (auto && (!ok || touchAt > t0 || !homeShown() || sending())) return;
+      if (!ok) return showFail();
+      if (auto) B.storageSet(PAGE_KEY, { v: newVer, at: Date.now() });
+      location.reload();
+    });
   }
+  function showFail() {
+    after = null;
+    $("upd-text").textContent = A("updCheckFail");
+    $("upd-note").hidden = $("upd-ok").hidden = $("upd-now").hidden = true;
+    $("upd-later").textContent = A("updClose");
+    $("upd").hidden = false;
+  }
+  // Google ドライブに 控えを 送って いる 途中か（settings.js の 自動の 控え）
+  function sending() { var D = window.Drive; return !!D && D.on() && D.auto().running(); }
   // ホームが そのまま 見えて いるか（設定・子どもの 画面・かんたん設定・窓が 上に ない）。歯車の 上に ほかの ものが 重なって いないかで 見る
   function homeShown() {
     var g = $("gear-btn"), b = g && g.getBoundingClientRect();
@@ -209,13 +230,22 @@
     return !!e && g.contains(e);
   }
   // 自分で 読みなおす。同じ 版で 1時間に 1回だけ（読みなおしても 古い ままの ときに くりかえさない）
+  //   控えを 送って いる 途中なら 終わるまで 待つ（読みなおすと 返事を 受け取れない。2026-12-04）。その間に さわったら やめる
   function autoPage() {
     if (state !== "page" || !homeShown()) return;
     var last = B.storageGet(PAGE_KEY);
     if (last && last.v === newVer && Date.now() - last.at < PAGE_MS) return;
-    B.storageSet(PAGE_KEY, { v: newVer, at: Date.now() });
-    reloadPage();
+    if (!sending()) return reloadPage(true);
+    var t0 = Date.now();
+    if (waitSend) return;
+    waitSend = setInterval(function () {
+      if (sending() && touchAt < t0 && Date.now() - t0 < 120000) return;
+      clearInterval(waitSend);
+      waitSend = null;
+      if (!sending() && touchAt < t0) autoPage();
+    }, 1000);
   }
+  var waitSend = null;
   function refreshPage() {
     askPage().then(function () {
       // 前に もどった すぐ あとで、まだ さわって いない

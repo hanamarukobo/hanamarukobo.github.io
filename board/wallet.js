@@ -76,6 +76,7 @@
       '<div class="wl-pocket"><div class="lb">' + W("wlWallet") + '</div><div class="v' + (w.wallet < 0 ? " minus" : "") + '">' + yen(w.wallet) + '</div><div class="nt">' + W("wlWalletNote") + '</div></div>' +
       '<div class="wl-pocket kept" id="wl-kept"><div class="lb"><span>' + W("wlKept") + '</span><button type="button" class="wl-save-btn" id="wl-save">' + W("wlSaveBtn") + '</button></div>' +
       '<div class="v">' + yen(w.kept) + '</div><div class="nt">' + W("wlKeptNote") + '</div></div>';
+    Array.prototype.forEach.call($("wl-bal").querySelectorAll(".v"), function (v) { window.Board.fitLine(v, 14); });
     // きろく（おさいふと ちょきんの 間で うつした 2つの 行は、おさいふの 側だけ 出す）
     var rows = w.log.filter(function (r) { return !(r.pair && r.pocket === "kept"); });
     $("wl-log").innerHTML = rows.length ? rows.map(function (r) {
@@ -114,12 +115,12 @@
     var id = $("wl-ask").dataset.want;
     closeAsk();
     if (!pop || pop.id !== id) return;
-    send("/api/kid/wallet", { bought: id }, W("wlFail")).then(function () { KV.confetti(); });
+    send("/api/kid/wallet", { bought: id }, W("wlFail")).then(function (ok) { if (ok) KV.confetti(); });
   });
   $("wl-pop").addEventListener("click", function (ev) { if (ev.target === $("wl-pop")) closePop(); });
 
   function numInput(id, value) {
-    return '<input type="number" class="wl-num" id="' + id + '" min="1" max="999999" inputmode="numeric" value="' + (value || "") + '">';
+    return '<input type="number" class="wl-num" id="' + id + '" min="1" max="999999" inputmode="numeric" value="' + (Number(value) || "") + '">';
   }
   function chips(list, cls) {
     return '<div class="qk-chips ' + cls + '">' + list.map(function (s) { return '<button type="button" data-v="' + esc(window.Words.plain(s)) + '">' + s + '</button>'; }).join("") + '</div>';
@@ -134,6 +135,7 @@
     $("wl-pop-title").innerHTML = title;
     $("wl-pop-body").innerHTML = body;
     $("wl-pop-btns").innerHTML = btns;
+    paintBtns();
     $("wl-pop-error").textContent = "";
     $("wl-pop").hidden = false;
     window.Board.fitLine($("wl-pop-title"));
@@ -143,11 +145,22 @@
     if (!(n >= 1 && n <= 999999)) { $(id).classList.add("need"); $(id).focus(); return 0; }
     return n;
   }
+  // 送って いる 間は 窓の ボタンを 受けない（返事が 遅い ときの 2度押しで 2行 入る・こうかんが 2回分 へる。2026-12-04。kids.js の gate）。
+  //   できたら true、だめなら 窓に 理由を 出して false
+  function paintBtns() { Array.prototype.forEach.call($("wl-pop-btns").querySelectorAll("button"), function (b) { b.disabled = busy.on(); }); }
+  var busy = KV.gate(paintBtns);
   function send(path, body, fail) {
-    return api.post(path, Object.assign({ kid: KV.kid() }, body)).then(function () {
-      closePop();
-      return KV.reload();
-    }).catch(function (e) { $("wl-pop-error").innerHTML = fail + "（" + esc(e.message) + "）"; });
+    var p = pop;
+    return busy.run(function () { return api.post(path, Object.assign({ kid: KV.kid() }, body)); }).then(function (r) {
+      if (r === false) return false;
+      // 待って いる 間に 窓を 閉じて 別の 窓を ひらいて いたら、そちらは 閉じない
+      if (pop === p) { closePop(); KV.hush(); }
+      return KV.reload().then(function () { return true; });
+    }, function (e) {
+      if (pop === p) $("wl-pop-error").innerHTML = fail + "（" + esc(e.message) + "）";
+      else KV.kidFail(e);
+      return false;
+    });
   }
 
   // 使った（本人）
@@ -207,7 +220,7 @@
       btn("wl-ex-no", A("wlExNo"), "ghost") + btn("wl-ok", A("wlExYes"), "qk-ok"), true);
   }
   function exchange(body) {
-    send("/api/parent/goal-exchange", body, A("wlExFail")).then(function () { if ($("wl-pop").hidden) KV.confetti(); });
+    send("/api/parent/goal-exchange", body, A("wlExFail")).then(function (ok) { if (ok) KV.confetti(); });
   }
 
   $("wl-use").addEventListener("click", openUse);

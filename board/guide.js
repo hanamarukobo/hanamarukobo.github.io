@@ -11,6 +11,8 @@
   var LATER_KEY = "guide:later";     // 「あとで」を 押した 日（YYYY-MM-DD）。次の 日に 1度だけ 聞く
   var PARENT_KEY = "guide:parent";   // つないだ スマホ・ブラウザで おうちの人の 部分を 終えた
   var B = window.Board, Api = window.BoardApi;
+  // 窓・ガイドの 間は 画面を 暗くしない（sleep.js）・子どもの 画面も 自分で 閉じない（kids.js）。出した まま 離れたら 10分で 片づける（2026-12-04）
+  var LEAVE_MS = 10 * 60 * 1000;
   var steps = [], idx = -1, timer = null, waitSince = 0, moving = false;
 
   function $(id) { return document.getElementById(id); }
@@ -19,7 +21,7 @@
   function ymd(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
   function here() { return !Api.remote && !Api.paired; }
   // 子どもの 文は いちばん 小さい 子に あわせる（B.level）。おうちの人の 呼び方も 入れる
-  function K(key) { return window.Words.t(key, B.level || "lower", { parent: B.parentName || "ママ・パパ" }); }
+  function K(key) { return window.Words.t(key, B.level || "lower", { parent: B.escapeHtml(B.parentName || "ママ・パパ") }); }
   function visible(el) { return !!el && el.getClientRects().length > 0 && !el.closest("[hidden]"); }
   function pick(sel) { return typeof sel === "function" ? sel() : document.querySelector(sel); }
 
@@ -217,6 +219,16 @@
     if (++parentTries < 120) setTimeout(watchParent, 1000);
   }
 
+  function active() { return idx >= 0 || !$("gd-ask").hidden; }
+  // 片づける: 窓は「あとで」と 同じ。ガイドは 終えた ことに しないで、次の 日に 1度だけ 聞く
+  setInterval(function () {
+    if (!active() || Date.now() - B.lastTouch <= LEAVE_MS) return;
+    if (!$("gd-ask").hidden) return $("gd-ask-no").click();
+    var kids = steps[0].doneKey === DONE_KEY;
+    stop(false);
+    if (kids && !get(DONE_KEY)) put(LATER_KEY, ymd(new Date()));
+  }, 1000);
+
   window.addEventListener("board:fit", place);
   window.addEventListener("resize", place);
   document.addEventListener("visibilitychange", function () { if (!document.hidden) setTimeout(askLater, 1500); });
@@ -236,7 +248,7 @@
     },
     // 設定の「ヘルプ」→「使い方をためす」
     open: function () { if (here()) startKids(); else startParent(); },
-    active: function () { return idx >= 0 || !$("gd-ask").hidden; },
+    active: active,
     // 戻るキー（board.js）
     back: function () { if (!$("gd-ask").hidden) $("gd-ask-no").click(); else stop(true); },
   };

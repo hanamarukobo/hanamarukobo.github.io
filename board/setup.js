@@ -30,6 +30,14 @@
     }, function () { check(ok); });
   }
   var last = { lock: { type: "none" }, level: "kinder" };
+  // はじめて Google ドライブに つなぐ 前（2026-12-04 ユーザーが 決めた）。鍵が「なし」の 家だけ、計算問題を 1問 出す（settings.js）。
+  //   「OK」を 押した 処理の 中で そのまま ok を 呼ぶ（iPhone の Safari は、押した すぐ あとで ないと Google の 窓を 止める）。
+  //   なので 記録は 読みに 行かず、ボードが 持って いる 設定で 見る
+  function first(ok) {
+    var B = window.Board, lock = (B.settings || {}).parentLock || {};
+    if (Api.remote || Api.paired || (lock.type || "none") !== "none") return ok();
+    showLock(ok, oldestLevel(B.kids || []), { type: "none" });
+  }
   function check(ok) {
     if (last.lock.type === "none") return ok();
     showLock(ok, last.level, last.lock);
@@ -144,7 +152,8 @@
   });
   $("lk-close").addEventListener("click", closeLock);
 
-  window.ParentLock = { ask: ask };
+  // close: 暗くする とき・設定を 自分で 閉じる とき（sleep.js・settings.js）
+  window.ParentLock = { ask: ask, first: first, close: closeLock };
 
   // ---- かんたん設定 ----
   // はじめて（説明を 見おわったあと。tutorial.js が ひらく）と、設定画面の「かんたん設定」から ひらく。

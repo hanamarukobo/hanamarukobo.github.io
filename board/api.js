@@ -42,7 +42,7 @@
   // 使い方。board1: リビングなどに置いて この端末だけ / board2: 置いて おうちの人のスマホからも / phone: おうちの人のスマホだけ
   var USAGES = ["board1", "board2", "phone"];
   var BACKUP_PREFIX = "ganbari:backup:";
-  var BACKUP_DAYS = 7;
+  var BACKUP_DAYS = 3;   // 2026-12-04 に 7 から（データと 同じ 場所を 使うので、1年ほどで 保存まで 止まった）
 
   // 色の 並びは palette.js と同じ
   var COLORS = ["purple", "pink", "blue", "green", "orange", "yellow", "mint"];
@@ -109,6 +109,7 @@
   function isObj(v) { return !!v && typeof v === "object" && !Array.isArray(v); }
   function isDate(v) { return typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v); }
   function int(v, d) { var n = parseInt(v, 10); return isNaN(n) ? d : n; }
+  function weekDay(v) { return v === 0 || v === 1 || v === 2 || v === 3 || v === 4 || v === 5 || v === 6; }
 
   // ---- ローカル版の保存 ----
   function storageGet(key) {
@@ -116,6 +117,25 @@
   }
   function storageSet(key, value) {
     try { localStorage.setItem(key, value); return true; } catch (e) { return false; }
+  }
+
+  // この端末の 中の 日ごとの 控え（古い 順）
+  function backupKeys() {
+    try { return Object.keys(localStorage).filter(function (k) { return k.indexOf(BACKUP_PREFIX) === 0; }).sort(); } catch (e) { return []; }
+  }
+  // 書けない とき（いっぱい）は 古い 控えから 消して 書きなおす。それでも だめなら 消した 控えを もどして false（2026-12-04）
+  function storeWithRoom(key, value) {
+    var gone = [];
+    while (!storageSet(key, value)) {
+      var k = backupKeys().filter(function (x) { return x !== key; })[0];
+      if (!k) {
+        gone.reverse().forEach(function (g) { storageSet(g[0], g[1]); });
+        return false;
+      }
+      gone.push([k, storageGet(k)]);
+      localStorage.removeItem(k);
+    }
+    return true;
   }
 
   // アプリの 控えの ファイル（MainActivity の saveData・loadData。Android の 自動バックアップは この ファイルだけを 控える）。
@@ -147,7 +167,7 @@
     restoreFromFile();
     var raw = storageGet(KEY), data = raw ? JSON.parse(raw) : copy(DEFAULT_DATA);
     // うつしかえたら すぐ 保存する（つけなおした id が 読むたびに かわらないように）
-    if (fill(data) && raw) storageSet(KEY, JSON.stringify(data));
+    if (fill(data) && raw) storeWithRoom(KEY, JSON.stringify(data));
     // 上げた あと はじめて 開いた ときも 控えの ファイルを つくる（さわらない 日が あっても 控えが あるように）
     if (raw && !fileSaved) saveFile(storageGet(KEY));
     return data;
@@ -156,12 +176,7 @@
   //   形と id も ととのえる（tidyShape・tidyIds。ドライブから 読む 写しも 細工されうるので 通す）
   function fill(data) {
     var tidied = tidyShape(data);
-    Object.keys(DEFAULT_DATA).forEach(function (k) { if (!(k in data)) data[k] = copy(DEFAULT_DATA[k]); });
-    Object.keys(DEFAULT_DATA.settings).forEach(function (k) { if (!(k in data.settings)) data.settings[k] = copy(DEFAULT_DATA.settings[k]); });
-    data.kids.forEach(function (k, i) {
-      if (!k.color) k.color = COLORS[i % COLORS.length];
-      if (k.active === undefined) k.active = true;
-    });
+    defaults(data);
     var moved = migrateTasks(data);
     if (tidyIds(data) || tidied) moved = true;
     if (migrateBundles(data)) moved = true;
@@ -169,6 +184,27 @@
     if (sameWords(data.settings)) moved = true;
     if (markStarted(data)) moved = true;
     return moved;
+  }
+
+  function defaults(data) {
+    Object.keys(DEFAULT_DATA).forEach(function (k) { if (!(k in data)) data[k] = copy(DEFAULT_DATA[k]); });
+    Object.keys(DEFAULT_DATA.settings).forEach(function (k) { if (!(k in data.settings)) data.settings[k] = copy(DEFAULT_DATA.settings[k]); });
+    data.kids.forEach(function (k, i) {
+      if (!k.color) k.color = COLORS[i % COLORS.length];
+      if (k.active === undefined) k.active = true;
+    });
+  }
+  // つないだ スマホ・QR の ブラウザが 置いた端末から 受けとった データも 同じ 形に ととのえる（2026-12-04。にせの 置いた端末が
+  //   細工した 文字を 返すと 画面で 動いた）。前の 版からの うつしかえは 置いた端末が するので、ここでは しない
+  function received(d) {
+    if (!isObj(d)) throw httpError(502, "置いてある端末のデータを読めませんでした");
+    tidyShape(d);
+    if (!Array.isArray(d.tasks)) d.tasks = [];
+    defaults(d);
+    tidyIds(d);
+    if (!isDate(d.today)) d.today = today();
+    if ("board" in d) d.board = isObj(d.board) ? { update: !!d.board.update, version: String(d.board.version || "").replace(/[^\w.-]/g, "").slice(0, 20) } : {};
+    return d;
   }
 
   // みんなで 見る ところ（時計・天気・予定）の 文字は 1つに する（2026-11-18。前は 3つ べつべつに 選べた）。
@@ -289,8 +325,24 @@
 
   // 読み込む ファイル・保存して ある データの 形を ととのえる（2026-11-27。子どもの 中身が null などで 描画が 落ちて ボードが 出なく なった）。
   //   配列で ない・中身が null の ものは 落とす か 空に する。前の 版の ふつうの データは かわらない。かえたら true
+  //   2026-12-04: 画面に そのまま 入る 欄（数・日付・色や 絵の 名前・呼び方）も そろえる（細工した ファイルの 文字が 画面で 動いた。
+  //   数が 文字だと 合計が "055"・NaN に なった）。形の あって いる 値には さわらない（長い 呼び方・絵文字の 絵も そのまま）
+  var PLAIN = { "<": "＜", ">": "＞", '"': "”", "'": "’", "`": "｀" };
+  function plainText(v) { return v.replace(/[<>"'`]/g, function (c) { return PLAIN[c]; }); }
   function tidyShape(data) {
     var n = 0;
+    function num(o, k, d) {
+      if (typeof o[k] === "number" && isFinite(o[k])) return;
+      var v = parseFloat(o[k]);
+      o[k] = isFinite(v) ? v : d || 0;
+      n++;
+    }
+    function nums(o, keys) { keys.forEach(function (k) { if (k in o) num(o, k); }); }
+    // 色・絵・段階などの 名前。印（< " など）の ある もの・文字で ない ものは 消す（ない ときの 値に なる）
+    function name(o, k) { if (o[k] != null && !(typeof o[k] === "string" && o[k].length <= 24 && !/[<>"'`&]/.test(o[k]))) { delete o[k]; n++; } }
+    function oneOf(o, k, list) { if (o[k] != null && list.indexOf(o[k]) < 0) { delete o[k]; n++; } }
+    function date(o, k) { if (!isDate(o[k])) { o[k] = today(); n++; } }
+    function part(o, k) { if (k in o && !isObj(o[k])) { delete o[k]; n++; } return o[k]; }
     function list(v) {
       if (!Array.isArray(v)) { n++; return []; }
       var a = v.filter(isObj);
@@ -301,15 +353,40 @@
     data.kids = list(data.kids);
     data.kids.forEach(function (k) {
       text(k, "name");
-      if ("goal" in k && !isObj(k.goal)) { delete k.goal; n++; }
+      name(k, "color");
+      oneOf(k, "level", LEVELS);
+      oneOf(k, "honor", HONORS);
+      nums(k, ["walletRate"]);
+      var g = part(k, "goal");
+      if (!g) return;
+      nums(g, ["size", "base", "count"]);
+      if (Array.isArray(g.log)) g.log = list(g.log);
+      if (Array.isArray(g.menu)) (g.menu = list(g.menu)).forEach(function (m) { text(m, "name"); name(m, "icon"); nums(m, ["size", "yen"]); });
     });
     if (Array.isArray(data.tasks)) {
       data.tasks = list(data.tasks);
       data.tasks.forEach(function (t) {
         text(t, "name");
+        text(t, "kana");
+        num(t, "yen");
+        if (isObj(t.yenByKid)) nums(t.yenByKid, Object.keys(t.yenByKid));
+        else if (t.yenByKid) { delete t.yenByKid; n++; }
+        oneOf(t, "kind", ["check", "count"]);
+        oneOf(t, "slot", ["am", "pm"]);
         if ("repeat" in t && !isObj(t.repeat)) { t.repeat = { type: "daily" }; n++; }
-        if (t.repeat && t.repeat.type === "weekly" && !Array.isArray(t.repeat.days)) { t.repeat.days = []; n++; }
+        var r = t.repeat || {};
+        if (r.type === "weekly" && !Array.isArray(r.days)) { r.days = []; n++; }
+        if (r.type === "weekly" && !r.days.every(weekDay)) { r.days = r.days.map(Number).filter(weekDay); n++; }
+        if (r.type === "perweek" && !(r.n >= 1 && r.n <= 6 && typeof r.n === "number")) { r.n = Math.max(1, Math.min(6, int(r.n, 1))); n++; }
+        // 日の わからない 1回だけの やることは「使っていない」へ（毎日 出さない）
+        if (r.type === "once" && !isDate(r.date)) { t.repeat = { type: "daily" }; t.active = false; n++; }
         if (t.kids != null && !Array.isArray(t.kids)) { t.kids = null; n++; }
+        if (t.bundle && !(t.kids && t.kids.length)) { delete t.bundle; t.active = false; n++; }
+        var gr = part(t, "grad");
+        Object.keys(gr || {}).forEach(function (kid) {
+          var ok = list(gr[kid]).filter(function (p) { return isDate(p.from) && (!p.back || isDate(p.back)); });
+          if (!Array.isArray(gr[kid]) || ok.length !== gr[kid].length) { gr[kid] = ok; n++; }
+        });
       });
     } else if (isObj(data.tasks)) {   // 前の 版の 子どもごとの やること（migrateTasks が うつす）
       Object.keys(data.tasks).forEach(function (kid) {
@@ -324,22 +401,75 @@
       Object.keys(day).forEach(function (kid) {
         var e = day[kid];
         if (!isObj(e)) { delete day[kid]; n++; return; }
-        if ("checks" in e && !Array.isArray(e.checks)) { e.checks = []; n++; }
+        if (!Array.isArray(e.checks)) { e.checks = []; n++; }   // ない と チェックが できない
         if ("starts" in e && !Array.isArray(e.starts)) { e.starts = []; n++; }
         if ("counts" in e && !isObj(e.counts)) { e.counts = {}; n++; }
+        if (e.counts) nums(e.counts, Object.keys(e.counts));
         if ("result" in e && !(isObj(e.result) && Array.isArray(e.result.done))) { delete e.result; n++; }
-        else if (e.result) e.result.done = list(e.result.done);
+        else if (e.result) {
+          var res = e.result;
+          (res.done = list(res.done)).forEach(function (x) { text(x, "name"); num(x, "yen"); num(x, "count", 1); });
+          num(res, "total", res.done.length);
+          num(res, "yen", res.done.reduce(function (a, x) { return a + x.yen * x.count; }, 0));
+        }
       });
     });
-    if ("graduations" in data) data.graduations = list(data.graduations);
+    if ("graduations" in data) (data.graduations = list(data.graduations)).forEach(function (g) {
+      if (typeof g.name !== "string") g.name = null;
+      text(g, "name");
+      text(g, "kana");
+      text(g, "comment");
+      date(g, "date");
+      if (g.back && !isDate(g.back)) date(g, "back");
+    });
     if ("wallets" in data && !isObj(data.wallets)) { data.wallets = {}; n++; }
     Object.keys(data.wallets || {}).forEach(function (kid) {
       var w = data.wallets[kid];
       if (!isObj(w)) { delete data.wallets[kid]; n++; return; }
-      if ("wants" in w) w.wants = list(w.wants);
-      if ("log" in w) w.log = list(w.log);
+      if ("wants" in w) (w.wants = list(w.wants)).forEach(function (h) { text(h, "name"); num(h, "price"); });
+      if ("log" in w) (w.log = list(w.log)).forEach(function (x) { text(x, "what"); num(x, "amount"); name(x, "pocket"); date(x, "date"); });
     });
-    if ("settings" in data && !isObj(data.settings)) { data.settings = {}; n++; }
+    if (!isObj(data.settings)) { data.settings = {}; n++; }
+    // 設定
+    var s = data.settings, hhmm = /^\d{2}:\d{2}$/;
+    nums(s, ["weekStart"]);
+    name(s, "clock");
+    name(s, "usage");
+    text(s, "parentName");
+    if (s.parentName && plainText(s.parentName) !== s.parentName) { s.parentName = plainText(s.parentName); n++; }
+    var w = part(s, "words"), c = part(s, "clothes"), d = part(s, "display"), lock = part(s, "parentLock");
+    if (w) ["clock", "weather", "schedule"].forEach(function (k) { oneOf(w, k, ["auto", "kana", "kanji", "ruby"]); });
+    if (c) nums(c, Object.keys(c));
+    if (d) {
+      ["weekday", "holiday"].forEach(function (k) {
+        if (!isObj(d[k]) || !hhmm.test(d[k].from) || !hhmm.test(d[k].to)) { d[k] = copy(DEFAULT_DATA.settings.display[k]); n++; }
+      });
+      if ("idleMinutes" in d) num(d, "idleMinutes", 1);
+    }
+    if (lock) {
+      if (["none", "easy", "pin"].indexOf(lock.type) < 0) { lock.type = "easy"; n++; }   // 分からない 鍵は 開けっぱなしに しない
+      if (lock.pin != null && !/^\d{4}$/.test(lock.pin)) { delete lock.pin; n++; }
+      else if (typeof lock.pin === "number") { lock.pin = String(lock.pin); n++; }
+      if ("resetAt" in lock && typeof lock.resetAt !== "number") { delete lock.resetAt; n++; }
+    }
+    var loc = s.location, cal = s.calendar;
+    if (loc && !(isObj(loc) && /^\d{6}$/.test(loc.office) && /^\d{6}$/.test(loc.area))) { s.location = null; n++; }
+    else if (loc) {
+      text(loc, "name");
+      if (loc.city && !(isObj(loc.city) && /^\d{7}$/.test(loc.city.code))) { delete loc.city; n++; }
+      if (loc.city) { text(loc.city, "name"); text(loc.city, "kana"); }
+    }
+    if (cal && !(isObj(cal) && ["none", "device", "ical", "gas"].indexOf(cal.type) >= 0)) { s.calendar = null; n++; }
+    else if (cal) {
+      text(cal, "url");
+      if ("ids" in cal && !(Array.isArray(cal.ids) && cal.ids.every(function (id) { return /^[0-9]{1,12}$/.test(id); }))) {
+        cal.ids = (Array.isArray(cal.ids) ? cal.ids : []).map(String).filter(function (id) { return /^[0-9]{1,12}$/.test(id); });
+        n++;
+      }
+    }
+    var st = part(s, "started"), pro = part(s, "pro");
+    if (st) name(st, "v");
+    if (pro && pro.at && !isDate(pro.at)) date(pro, "at");
     return n > 0;
   }
 
@@ -430,15 +560,13 @@
   }
 
   // 日ごとの 控え。アプリでは アプリの ファイル（files/snapshots。30日ぶん。MainActivity の saveSnapshot）、
-  //   ブラウザでは localStorage（7日ぶん）。ファイルに 書けたら localStorage の 前の 控えは けす（上限 約5MB を 食わないように）
+  //   ブラウザでは localStorage（3日ぶん）。ファイルに 書けたら localStorage の 前の 控えは けす（上限 約5MB を 食わないように）
   var SNAP_DAY = "ganbari:snap-day";
   function dailySnapshot(name, raw) {
     var eb = fileBox();
     if (!eb || typeof eb.saveSnapshot !== "function") return false;
     try { if (!eb.saveSnapshot(name, raw)) return false; } catch (e) { return false; }
-    try {
-      Object.keys(localStorage).filter(function (k) { return k.indexOf(BACKUP_PREFIX) === 0; }).forEach(function (k) { localStorage.removeItem(k); });
-    } catch (e) { /* のこっても よい */ }
+    backupKeys().forEach(function (k) { localStorage.removeItem(k); });
     return true;
   }
   function save(data) {
@@ -447,14 +575,13 @@
     var due = old && storageGet(SNAP_DAY) !== today();
     if (due && dailySnapshot(today(), old)) storageSet(SNAP_DAY, today());
     else if (due && !storageGet(backup)) {   // ブラウザ・ファイルに 書けなかった とき
-      storageSet(backup, old);
-      try {
-        Object.keys(localStorage).filter(function (k) { return k.indexOf(BACKUP_PREFIX) === 0; })
-          .sort().reverse().slice(BACKUP_DAYS).forEach(function (k) { localStorage.removeItem(k); });
-      } catch (e) { /* のこせなくても 本体の保存は つづける */ }
+      // のこせなくても 本体の保存は つづける（ブラウザ版は きょうは もう ためさない。チェックの たびに 消して 戻すと 重い）
+      if (!storeWithRoom(backup, old) && !fileBox()) storageSet(SNAP_DAY, today());
+      backupKeys().reverse().slice(BACKUP_DAYS).forEach(function (k) { localStorage.removeItem(k); });
     }
     var json = JSON.stringify(data);
-    if (!storageSet(KEY, json)) throw httpError(507, "保存できませんでした（容量がいっぱいです）");
+    // 507: この端末の 場所が いっぱい（つないだ スマホにも 507 で 返る。呼んだ 側が 知らせる）
+    if (!storeWithRoom(KEY, json)) throw httpError(507, adultText("saveFull", "記録を保存する場所がいっぱいです"));
     saveFile(json);
     notifySaved();
   }
@@ -814,7 +941,7 @@
       if (req.parentLock) s.parentLock = parentLock(req.parentLock);
       if ("location" in req) s.location = place(req.location);
       if ("calendar" in req) s.calendar = calendar(req.calendar);
-      if ("parentName" in req) s.parentName = String(req.parentName || "").trim().slice(0, 10);
+      if ("parentName" in req) s.parentName = plainText(String(req.parentName || "")).trim().slice(0, 10);
       if (req.display) {
         ["weekday", "holiday"].forEach(function (k) {
           if (req.display[k]) {
@@ -889,22 +1016,34 @@
       if (!t) throw httpError(400, "やることが まだ はいっていません");
       data.tasks.push(t);
     },
+    // がんばりチェック（おうちの人）。「みました」・取り消しは { date, kid, approved } だけ 送る: checks・counts が なければ いまの 記録の まま
+    //   （2026-12-04。つないだ スマホの 古い 一覧を 送ると、あとから 子どもが つけた 分が 消えた。前の 版の スマホは いまも 丸ごと 送って くる）。
+    //   task: { id, done } か { id, delta } は その 1つだけ かえる（みました は いまの まま）。いっしょに 来る checks・counts・approved は
+    //   この 欄を 知らない 前の 版の 置いた端末の ための もので、見ない
     "/api/parent/day": function (data, req) {
       if (!isDate(req.date)) throw httpError(400, "bad date");
       if (!knownKid(data, req.kid)) throw httpError(400, "unknown kid");
-      var e = dayEntry(data, req.date, req.kid);
-      if (req.checks) e.checks = req.checks.slice();
-      if (req.counts) {
-        e.counts = {};
-        Object.keys(req.counts).forEach(function (k) { e.counts[k] = Math.max(0, Math.min(MAX_COUNT, int(req.counts[k], 0))); });
+      var e = dayEntry(data, req.date, req.kid), one = req.task;
+      if (isObj(one)) {
+        if (!okId(one.id)) throw httpError(400, "bad task");
+        if ("delta" in one) e.counts[one.id] = Math.max(0, Math.min(MAX_COUNT, int(e.counts[one.id], 0) + (int(one.delta, 0) > 0 ? 1 : -1)));
+        else e.checks = (e.checks || []).filter(function (id) { return id !== one.id; }).concat(one.done ? [one.id] : []);
+      } else {
+        if (Array.isArray(req.checks)) e.checks = req.checks.slice();
+        if (isObj(req.counts)) {
+          e.counts = {};
+          Object.keys(req.counts).forEach(function (k) { e.counts[k] = Math.max(0, Math.min(MAX_COUNT, int(req.counts[k], 0))); });
+        }
+        e.approved = !!req.approved;
       }
-      e.approved = !!req.approved;
       if (e.approved) snapshot(data, req.kid, e, req.date); else delete e.result;
     },
     // 家族の やることを まるごと おきかえる
     // まとめた しるし（grad）と 「もう できる」（bundle）は おくられた ものを つかわず、おなじ id の いまの やることから 引きつぐ
     //   （まとめる・もどすは 専用の ルートだけで かえる）。「もう できる」で かえられるのは 名前・ポイント・ごぜん/ごご・使う/使わない だけ。
     //   中身が のこって いる 「もう できる」は けさない（けすと まとめた やることが どこにも 出なく なる）
+    // known: 送った 画面が 知って いた やることの id（2026-12-04）。知らない うちに 増えた もの（ボードで 足した 1回だけ など）は 消さない。
+    //   知って いて 送って こない ものは 消した もの。known の ない 前の 版の スマホからは 今までどおり 送られた とおりに する
     "/api/parent/tasks": function (data, req) {
       var ids = data.kids.map(function (k) { return k.id; }), grads = {}, bundles = {};
       data.tasks.forEach(function (t) {
@@ -927,6 +1066,9 @@
         var b = bundles[id];
         if (next.some(function (t) { return t.id === id; })) return;
         if (data.tasks.some(function (t) { return !t.bundle && graduatedNow(t, b.kids[0]); })) next.push(b);
+      });
+      if (Array.isArray(req.known)) data.tasks.forEach(function (t) {
+        if (req.known.indexOf(t.id) < 0 && !next.some(function (x) { return x.id === t.id; })) next.push(t);
       });
       data.tasks = next;
     },
@@ -997,8 +1139,9 @@
     if (t.bundle || !t.active || t.repeat.type === "once" || (t.kids && t.kids.indexOf(req.kid) < 0)) throw httpError(400, "まとめられない やることです");
     if (graduatedNow(t, req.kid)) throw httpError(409, "もう まとめています");
     var day = today();
+    var period = { from: day };
     t.grad = t.grad || {};
-    (t.grad[req.kid] = t.grad[req.kid] || []).push({ from: day });
+    (t.grad[req.kid] = t.grad[req.kid] || []).push(period);
     var b = bundleOf(data.tasks, req.kid);
     if (!b) {
       b = { id: uid("t"), name: BUNDLE_NAME, kind: "check", yen: 0, kids: [req.kid], repeat: { type: "daily" }, slot: null, active: true, bundle: true };
@@ -1007,7 +1150,9 @@
     b.active = true;
     b.yen += yenOf(t, req.kid);
     // きょう もう チェック して いたら、「もう できる」を チェック した ことに する（みました の あとの きろく（result）は そのまま）
+    //   was: まとめる 前の きょうの チェック（t: この やること、b:「もう できる」）。きょうの うちに 戻した ときに 使う（ungraduate）
     var e = (data.days[day] || {})[req.kid];
+    if (e) period.was = { t: (e.checks || []).indexOf(t.id) >= 0, b: (e.checks || []).indexOf(b.id) >= 0 };
     if (e && ((e.checks || []).indexOf(t.id) >= 0 || int((e.counts || {})[t.id], 0) > 0)) {
       e.checks = e.checks.filter(function (id) { return id !== t.id && id !== b.id; }).concat([b.id]);
     }
@@ -1015,6 +1160,17 @@
     if (t.kana) g.kana = t.kana;
     data.graduations.push(g);
   };
+  // まとめた 日の うちに 戻した（押しまちがい）ときは、きょうの チェックも 戻す（2026-12-04。戻すと その日の チェックが 消えた）。
+  //   まとめた あとに「もう できる」を さわって いなければ まとめる 前の まま、さわって いれば「もう できる」と 同じに する
+  function undoToday(data, kid, t, b, p, day) {
+    var e = (data.days[day] || {})[kid];
+    if (!e || !p || p.from !== day) return;
+    var on = e.checks.indexOf(b.id) >= 0, was = p.was || { t: false, b: false };
+    var untouched = p.was && on === (was.b || was.t || (t.kind === "count" && int((e.counts || {})[t.id], 0) > 0));
+    if (t.kind !== "count" && (untouched ? was.t : on) && e.checks.indexOf(t.id) < 0) e.checks.push(t.id);
+    // 中身が なくなった「もう できる」の チェックは 外す（また まとめた ときに はじめから ついて いない ように）
+    if (!bundleItems(data.tasks, kid, day).length) e.checks = e.checks.filter(function (id) { return id !== b.id; });
+  }
   // できなくなったら、やることに もどす（せめない。きろくは のこして 子どもの 画面には 出さない）
   routes["/api/parent/ungraduate"] = function (data, req) {
     var t = gradTask(data, req), day = today();
@@ -1022,6 +1178,8 @@
     if (!open.length) throw httpError(409, "まとめていません");
     open.forEach(function (p) { p.back = day; });
     var b = bundleOf(data.tasks, req.kid);
+    if (b) undoToday(data, req.kid, t, b, open[0], day);
+    open.forEach(function (p) { delete p.was; });
     if (b) b.yen = Math.max(0, b.yen - yenOf(t, req.kid));
     data.graduations.forEach(function (g) { if (g.kid === req.kid && g.taskId === t.id && !g.back) g.back = day; });
   };
@@ -1128,7 +1286,7 @@
     migrateTasks(d);
     tidyIds(d);
     var old = storageGet(KEY);
-    if (old && !dailySnapshot(today() + "-import", old)) storageSet(BACKUP_PREFIX + today() + "-import", old);
+    if (old && !dailySnapshot(today() + "-import", old)) storeWithRoom(BACKUP_PREFIX + today() + "-import", old);
     var keep = data.settings && data.settings.started, keepPro = data.settings && data.settings.pro;
     Object.keys(data).forEach(function (k) { delete data[k]; });
     Object.keys(d).forEach(function (k) { if (k !== "exportedAt" && k !== "today") data[k] = d[k]; });
@@ -1563,7 +1721,7 @@
         return Promise.resolve(v);
       }
       // つないだ スマホ・QR の ブラウザは 置いた端末から 読む
-      if (REMOTE || !LOCAL) return boardGet("/api/state");
+      if (REMOTE || !LOCAL) return boardGet("/api/state").then(received);
       return new Promise(function (resolve) {
         var data = load();
         data.today = today();

@@ -14,7 +14,7 @@
   if (!Api || !Api.view) return;
   var D = window.Drive, AW = window.Words.adult, B = window.Board;
   var FILE_KEY = "view:file";
-  var cur = null, busy = false, toastTimer = null, count = 0;
+  var cur = null, busy = false, toastTimer = null, files = [];
 
   function $(id) { return document.getElementById(id); }
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -68,14 +68,33 @@
   function fitBar() { if (B && B.setTopBar) B.setTopBar(barHeight()); }
   fitBar();
   window.addEventListener("resize", function () { setTimeout(fitBar, 50); });
+  // 何日 前の 写しか（0: 今日）
+  function daysAgo(iso) {
+    var d = new Date(iso), n = new Date();
+    return Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000);
+  }
   function renderBar() {
-    var at = cur ? (cur.exportedAt && when(cur.exportedAt)) || when(cur.at) : "";
-    $("vb-at").textContent = at ? "・" + AW("viewAt").replace("{d}", at) : "";
+    var iso = cur ? (when(cur.exportedAt) ? cur.exportedAt : cur.at) : "", at = when(iso), ago = at ? daysAgo(iso) : 0;
+    // 今日の 写しで なければ、何日 前かを 先に 書いて 帯の 色を 変える（「きょう: まだだよ」が 今日の 様子に 見えた。2026-12-04）
+    $("vb-at").textContent = at ? "・" + AW(ago > 1 ? "viewAgo" : ago === 1 ? "viewYesterday" : "viewAt").replace("{n}", ago).replace("{d}", at) : "";
+    $("vb-at").style.fontWeight = ago > 0 ? "700" : "";
+    $("view-bar").style.background = ago > 0 ? "#a8400f" : "";
     $("vb-reload").hidden = !cur;
-    // ほかの 写しは ドライブに 2つ 以上 ある ときだけ
-    $("vb-pick").hidden = !cur || count < 2;
+    // ほかの 写しは ドライブに 2つ 以上 ある ときだけ。もっと 新しい 写しが あれば ボタンに 書く
+    var newer = !!cur && D.viewNewer(files, cur.id, ago > 0);
+    $("vb-pick").hidden = !cur || files.length < 2;
+    $("vb-pick").textContent = AW(newer ? "viewPickNew" : "viewPick");
+    $("vb-pick").style.background = newer ? "#fff" : "";
+    $("vb-pick").style.color = newer ? "#5a4a6e" : "";
     fitBar();
   }
+  // 開いた まま 日が 変わった とき
+  var shownDay = new Date().getDate();
+  setInterval(function () {
+    if (new Date().getDate() === shownDay) return;
+    shownDay = new Date().getDate();
+    renderBar();
+  }, 60 * 1000);
 
   // ---- はじめの 画面（Google で つなぐ → 写しの 一覧 → 見る）----
   $("vs-title").textContent = AW("viewTitle");
@@ -116,7 +135,7 @@
     return t.then(function () { return c.list(); }).then(function (list) {
       lock(false);
       msg("");
-      count = list.length;
+      files = list;
       if (!list.length) {
         if (cur) return toast(AW("viewNone"));
         msg(AW("viewNone"));
@@ -153,6 +172,8 @@
       renderBar();
       window.dispatchEvent(new Event("board:reload"));
       toast(AW("viewReloaded"));
+      // ボードが 別の ファイルに 控えはじめて いないか
+      D.client().list().then(function (l) { files = l; renderBar(); }, function () { /* 一覧は 次に 押した ときに */ });
     }, function (e) {
       lock(false);
       toast(e && e.status === 404 ? AW("viewNone") : D.errText(e));

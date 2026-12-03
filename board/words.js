@@ -222,7 +222,7 @@
     monthFlowers: { kinder: "{i:hanamaru} {m}がつ {n}こ", lower: "{i:hanamaru} {m}がつ {n}こ", upper: "{i:hanamaru} {m}月 {n}こ" },
 
     // ---- 予定の URL の まちがい（おうちの人向け。BoardApi.calUrlProblem が "share" の とき） ----
-    privacyNote: { kinder: "記録や設定は、この端末の中だけに保存し、外部に送りません。くわしくは、スマホのカメラで QR コードを読み取るか、下の URL を開いてご覧ください。", lower: "記録や設定は、この端末の中だけに保存し、外部に送りません。くわしくは、スマホのカメラで QR コードを読み取るか、下の URL を開いてご覧ください。", upper: "記録や設定は、この端末の中だけに保存し、外部に送りません。くわしくは、スマホのカメラで QR コードを読み取るか、下の URL を開いてご覧ください。" },
+    privacyNote: { kinder: "記録や設定は、はなまる工房には送りません。Google ドライブに控えたときは、控えにも入ります。くわしくは、スマホのカメラで QR コードを読み取るか、下の URL を開いてご覧ください。", lower: "記録や設定は、はなまる工房には送りません。Google ドライブに控えたときは、控えにも入ります。くわしくは、スマホのカメラで QR コードを読み取るか、下の URL を開いてご覧ください。", upper: "記録や設定は、はなまる工房には送りません。Google ドライブに控えたときは、控えにも入ります。くわしくは、スマホのカメラで QR コードを読み取るか、下の URL を開いてご覧ください。" },
     calShareLink: { kinder: "これは Google カレンダーの共有リンクで、予定は読めません。設定 → 予定を出したいカレンダー →「カレンダーの統合」の「iCal 形式の非公開 URL」（https://calendar.google.com/calendar/ical/ で始まり、basic.ics で終わる URL）を貼ってください。「一般公開」にする必要はありません。", lower: "これは Google カレンダーの共有リンクで、予定は読めません。設定 → 予定を出したいカレンダー →「カレンダーの統合」の「iCal 形式の非公開 URL」（https://calendar.google.com/calendar/ical/ で始まり、basic.ics で終わる URL）を貼ってください。「一般公開」にする必要はありません。", upper: "これは Google カレンダーの共有リンクで、予定は読めません。設定 → 予定を出したいカレンダー →「カレンダーの統合」の「iCal 形式の非公開 URL」（https://calendar.google.com/calendar/ical/ で始まり、basic.ics で終わる URL）を貼ってください。「一般公開」にする必要はありません。" },
     // ---- 表示できる 子どもの 数（おうちの人向けの 画面だけ。無料も Pro も おなじ。2026-11-19 に 無料の 2人の 上限を なくした） ----
     maxKids: { kinder: "表示できる子どもは{n}人までです。", lower: "表示できる子どもは{n}人までです。", upper: "表示できる子どもは{n}人までです。" },
@@ -250,6 +250,9 @@
     gdTap: { kinder: "ひかって いる ところを おしてね", lower: "ひかって いる ところを おしてね", upper: "光って いる ところを おしてね" },
     gdNext: { kinder: "つぎへ", lower: "つぎへ", upper: "つぎへ" },
     gdSkip: { kinder: "とばす", lower: "とばす", upper: "とばす" },
+
+    // ---- 保存できなかった とき（子どもが 押した チェック・いまから やる など。kids.js の kidFail。2026-12-04）----
+    saveFailKid: { kinder: "きろく できなかったよ。{parent}に おしえてね", lower: "きろく できなかったよ。{parent}に おしえてね", upper: "記録できなかったよ。{parent}に 教えてね" },
 
     // ---- 1回だけの やることを たす 窓（kids.js の setQuickEdit・openQuick まわり）----
     qkTitleAdd: { kinder: "1かいだけの やることを たす", lower: "1かいだけの やることを たす", upper: "1回だけの やることを 足す" },
@@ -382,6 +385,7 @@
     // 保存の 結果（admin.js の toast。がんばりチェック・やること）
     saved: "保存しました",
     saveFail: "保存できませんでした",
+    saveFull: "記録を保存する場所がいっぱいです",   // この端末の 場所が いっぱい（api.js の 507 の 理由。saveFail の うしろにも 付く）
     unapproved: "取り消しました",
     taskBack: "やることに戻しました",
     // 毎日の お知らせ（通知。device.js の setNotice が アプリに わたす）
@@ -568,8 +572,11 @@
     viewPickNewest: "一番新しい",
     viewTag: "閲覧のみ",
     viewAt: "{d}の写し",
+    viewYesterday: "昨日の写し（{d}）",
+    viewAgo: "{n}日前の写し（{d}）",
     viewReload: "読み直す",
     viewPick: "ほかの写し",
+    viewPickNew: "新しい写しあり",
     viewClose: "閉じる",
     viewReloaded: "読み直しました",
     viewOnlyTap: "この画面は閲覧のみです（チェックや記録は家のボードで）",

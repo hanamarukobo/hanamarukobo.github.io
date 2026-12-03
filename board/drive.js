@@ -60,6 +60,9 @@
   // つないだ Google アカウント（メールアドレス）。Google の 窓に 伝えて、アカウントを 選ぶ 画面を 出さない（2026-11-22。
   //   iPad に 2人ぶんの アカウントが あると 毎回 選ばされた）。この ブラウザの 中だけ。控えの ファイルには 入れない
   var WHO_KEY = "drive:who";
+  // この 端末が 送った 中身の 目印（新しい 順に 3つ。2026-12-04）。送った あと 返事を 受け取れなかった（画面を 閉じた・読みなおした・
+  //   通信が 切れた）とき、ドライブの 更新日時は すすむのに drive:last は 前の まま なので「ほかで 書きかえられた」と 取り違えて、自動の 控えが 止まって いた
+  var SENT_MARKS = "drive:marks";
   var ABOUT = "https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)";
 
   // 失敗は code を もった Error（画面は code で 文を えらぶ。Words.adult の driveErr…）
@@ -115,6 +118,40 @@
       kids: kids.map(function (k) { return String((k && k.name) || "").trim(); }).filter(Boolean).join("・"),
       kn: kids.length, days: keys.length, from: keys[0] || "",
     };
+  }
+  // 中身の 目印（長さ ＋ ハッシュ。送った ものと 同じかを 見るだけ）
+  function markOf(text) {
+    var a = 0x811c9dc5, b = 5381, s = String(text);
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      a = Math.imul(a ^ c, 16777619);
+      b = (Math.imul(b, 33) + c) | 0;
+    }
+    return s.length.toString(36) + "." + (a >>> 0).toString(36) + "." + (b >>> 0).toString(36);
+  }
+  // 書き出しの 中身が 同じか（書き出した 時刻と 欄の 順は 見ない）
+  function same(a, b) { return plain(a) === plain(b); }
+  function plain(d) {
+    return JSON.stringify(d, function (k, v) {
+      if (!v || typeof v !== "object" || Array.isArray(v)) return v;
+      var o = {};
+      Object.keys(v).sort().forEach(function (x) { if (v !== d || x !== "exportedAt") o[x] = v[x]; });
+      return o;
+    });
+  }
+  // a の 子ども・記録・おさいふが b に ぜんぶ 入って いるか（b で a を 書きかえても 何も なくならない）
+  function within(a, b) {
+    function ids(x, y) { return (x || []).every(function (i) { return (y || []).some(function (j) { return j.id === i.id; }); }); }
+    if (!ids(a.kids, b.kids)) return false;
+    return Object.keys(a.days || {}).every(function (d) {
+      return Object.keys(a.days[d] || {}).every(function (kid) {
+        var x = a.days[d][kid] || {}, y = ((b.days || {})[d] || {})[kid];
+        return !!y && (!x.approved || !!y.approved) && (x.checks || []).every(function (t) { return (y.checks || []).indexOf(t) >= 0; }) &&
+          Object.keys(x.counts || {}).every(function (t) { return ((y.counts || {})[t] || 0) >= x.counts[t]; });
+      });
+    }) && Object.keys(a.wallets || {}).every(function (kid) {
+      return ids((a.wallets[kid] || {}).log, ((b.wallets || {})[kid] || {}).log);
+    });
   }
   // ファイルに 付ける 目印（しるし ＋ 端末の 名前 ＋ まとめ）。名前が 長ければ 切る
   //   pre: ほかの 控えに 置きかえる 前に 控えた（一覧で「置きかえる前の控え」の 札。2026-11-22 案 D）
@@ -317,6 +354,7 @@
     //   自分の ファイルが 自分の 知らない 時刻に 書きかえられて いた（ドライブの 更新日時 > drive:last）ときは:
     //     opts.auto（自動）は 止めて { held: "other", file } を かえす（窓も 開かない）。
     //     手で 控える ときは、書きかえた 内容を 残して 別の ファイルを 作り、そちらを おぼえる。
+    //     ただし ドライブの 中身が 自分の 送った もの（drive:marks）なら 自分の もの（wrote。2026-12-04）
     //   opts.apart: 別の ファイルを 作り、おぼえない（「このデータを使う」で この 端末の 控えを 選んだ ときに、いまの 内容を 残す）
     //   opts.pre: 置きかえる 前の 控え（目印に pre）。ふつうの 控えで 書きかえる ときは pre を 消す（PATCH の 目印は 足し合わせなので
     //     null で 消す。置きかえを やめた あとに 札が 残らない ように）
@@ -334,17 +372,24 @@
         if (f) {
           var me = last();
           if (me && Date.parse(f.modifiedTime) > Date.parse(me)) {
-            if (auto) return { held: "other", file: { id: f.id, at: f.modifiedTime } };
-            f = null;
+            return wrote(f.id, text, auto).then(function (ok) {
+              if (ok) { store.set(LAST_KEY, f.modifiedTime); return put(f); }
+              return auto ? { held: "other", file: { id: f.id, at: f.modifiedTime } } : put(null);
+            });
           }
         }
+        return put(f);
+      });
+      // f: 書きかえる ファイル（null なら 新しく 作る）
+      function put(f) {
         if (f && !opts.pre) meta.pre = null;
         // 作る ときは フォルダの 中に。この ブラウザで はじめて フォルダを 使う とき（drive:folder が ない）は、前の 版の
         //   ファイルを 1回だけ 片づける（自分の ファイルは この PATCH で、ほかの 端末の ものは あとの tidy で）
         var first = !opts.apart && !store.get(FOLDER_KEY), placed = "";
         var sweep = !opts.apart && store.get(TIDY_KEY) !== TIDY_VER;
-        var put = (!f || first || sweep ? folder(auto) : Promise.resolve("")).then(function (dir) {
+        return (!f || first || sweep ? folder(auto) : Promise.resolve("")).then(function (dir) {
           placed = dir;
+          if (!opts.apart) addMark(text);
           if (!f) return send("POST", UPLOAD, { name: fileName(now(), dev), mimeType: "application/json", appProperties: meta, parents: [dir] }, text, auto, "");
           var m = { appProperties: meta }, q = "";
           if (first) {
@@ -357,8 +402,7 @@
             if (f.name !== want) m.name = want;
           }
           return send("PATCH", UPLOAD + "/" + encodeURIComponent(f.id), m, text, auto, q);
-        });
-        return put.then(function (r) { return r.json(); }).then(function (j) {
+        }).then(function (r) { return r.json(); }).then(function (j) {
           var at = (j && j.modifiedTime) || new Date(now()).toISOString();
           if (!opts.apart) {
             if (first || !f) store.set(FOLDER_KEY, placed);
@@ -370,6 +414,20 @@
           if (!first && !sweep) return res;
           return tidy(placed, res.id, auto).then(function () { store.set(TIDY_KEY, TIDY_VER); return res; });
         });
+      }
+    }
+    function marks() { return (store.get(SENT_MARKS) || "").split(" ").filter(Boolean); }
+    function addMark(text) {
+      var m = markOf(text);
+      store.set(SENT_MARKS, [m].concat(marks().filter(function (x) { return x !== m; })).slice(0, 3).join(" "));
+    }
+    // 知らない 時刻に 書きかわって いた 自分の ファイルが、この 端末の 送った ものか。
+    //   目印を まだ 持たない（〜0.1.46 で 止まった）家は、ドライブの 中身が いまの 記録に ぜんぶ 入って いれば 自分の もの と みる
+    function wrote(id, text, silent) {
+      return call("GET", FILES + "/" + encodeURIComponent(id) + "?alt=media", undefined, undefined, false, silent).then(function (r) { return r.text(); }).then(function (t) {
+        var m = marks();
+        if (m.length) return m.indexOf(markOf(t)) >= 0;
+        try { return within(JSON.parse(t), JSON.parse(text)); } catch (e) { return false; }
       });
     }
     // 前の 版（〜0.1.40）で マイドライブの いちばん 上に「はなまるボードの控え.json」の 名前で 作った 控えを、フォルダに 入れて
@@ -417,10 +475,11 @@
     }
 
     // 一覧で 選んだ 控えの データを 使う（2026-11-22 案 A。どの 操作でも データを 消さない）。
-    //   sel: list() の 1つ。h: { text() → Promise<いまの 書き出しの 中身>, hasRecords: この 端末に 記録が ある, dirty: まだ 控えて いない 変更が ある,
+    //   sel: list() の 1つ。h: { text() → Promise<いまの 書き出しの 中身>, hasRecords: この 端末に 記録が ある,
     //     apply(data) → Promise<読みこんだら true> }
     //   ① 選んだ 控えを 読む ② この 端末に 記録が あれば、先に この 端末の ファイルに 控える（選んだのが この 端末の 控えで、
-    //   控えて いない 変更が あれば、別の ファイルに 残す）。控えられなければ 読みこまない（code を もった Error、e.kept = false）
+    //   いまの 中身が その 控えと ちがえば、別の ファイルに 残す）。控えられなければ 読みこまない（code を もった Error、e.kept = false）。
+    //   ちがうかは 中身で 見る。印（dirty）は「つなぐのを やめる」で 消え、やめて いる 間は 付かないので、いまの 記録が 残らず 消えて いた（2026-12-04）
     //   ③ 読みこむ ④ ほかの 端末の 控えを 使ったら、おぼえた id を 外す（外さないと 次の 控えで 置きかえる 前の 控えを 上書きする。
     //   次の 控えは 新しい ファイル）。この 端末の 控えを 使ったら、その 控えを 最後に 控えた ものに する
     function useFile(sel, h) {
@@ -428,8 +487,9 @@
       var data;
       return read(sel.id).then(function (d) {
         data = d;
-        if (!h.hasRecords || (own && !h.dirty)) return null;
+        if (!h.hasRecords) return null;
         return Promise.resolve().then(h.text).then(function (text) {
+          if (own && same(JSON.parse(text), data)) return null;
           return backup(text, own ? { apart: true, pre: true } : { pre: true });
         }).catch(function (e) {
           var x = e && e.code ? e : fail("http");
@@ -529,33 +589,38 @@
   //   窓なしで トークンを 取れる（client().canSilent）ので、切れて いても 試す。nudge は 窓も 一言も 出さずに 取りなおすだけ
   var QUIET = 20000, MAX_WAIT = 120000, BUSY_WAIT = [60000, 300000, 900000], NUDGE_GAP = 180000;
   var APP_QUIET = 300000, APP_MAX_WAIT = 1800000, APP_MIN_GAP = 1800000;
+  var LONGEST = 1800000;   // 待つのは 長くても 30分（時計が ずれて いて、とても 長い 待ちに ならない ように）
   var DIRTY_KEY = "drive:dirty", HELD_KEY = "drive:held", SENT_KEY = "drive:sent";
   function makeAuto(o) {
     var now = o.now || function () { return Date.now(); };
     var quiet = o.quiet || QUIET, maxWait = o.maxWait || MAX_WAIT, minGap = o.minGap || 0;
     var store = o.storage;
     var timer = o.timer || { set: function (f, ms) { return setTimeout(f, ms); }, clear: function (id) { clearTimeout(id); } };
-    var waiting = null, running = false, again = false, busyN = 0, heldAt = "";
+    var waiting = null, running = false, again = false, busyN = 0, heldAt = "", seq = 0, startedAt = 0;
     var status = store.get(HELD_KEY) || "", subs = [];
+    // 開きなおした ときは、止まって いた（held-other）わけを 1回だけ 見なおす（自分の 書いた ものだった 家が 動き出す ように。2026-12-04）
+    var review = status === "held-other";
     // 前の 版（〜0.1.34）の「まだ 控えて いない 端末で 控えが ある」止め。いまは 端末ごとの ファイルに 作るので 止めない
     if (status === "held-ask") { status = ""; store.set(HELD_KEY, ""); }
 
-    function stopped() { return /^(held-|full)/.test(status); }
+    function stopped() { return !review && /^(held-|full)/.test(status); }
     function dirtySince() { var v = Number(store.get(DIRTY_KEY)); return v > 0 ? v : 0; }
     // 前に 置いてから minGap たつまでの のこり（ミリ秒。0 なら いま 置いて よい）
-    function gapLeft() { var v = Number(store.get(SENT_KEY)); return minGap && v > 0 ? Math.max(0, v + minGap - now()) : 0; }
+    //   置いた 時刻が 先に なって いる（時計が すすんで いて 直った）ときは 待たない（その 日まで 止まって いた。2026-12-04）
+    function gapLeft() { var v = Number(store.get(SENT_KEY)), t = now(); return minGap && v > 0 && v <= t ? Math.max(0, v + minGap - t) : 0; }
     function emit() { subs.forEach(function (f) { try { f(status); } catch (e) { /* 画面の 失敗で 止めない */ } }); }
     function set(s) {
       if (s === status) return;
       status = s;
-      store.set(HELD_KEY, stopped() ? s : "");
+      store.set(HELD_KEY, /^(held-|full)/.test(s) ? s : "");
       emit();
     }
     function schedule(ms) {
       if (waiting !== null) timer.clear(waiting);
-      waiting = timer.set(function () { waiting = null; return run(); }, Math.max(0, ms));
+      waiting = timer.set(function () { waiting = null; return run(); }, Math.max(0, Math.min(ms, LONGEST)));
     }
     function changed() {
+      seq++;
       if (!o.client().linked()) return;
       var t = now(), first = dirtySince();
       if (!first) { first = t; store.set(DIRTY_KEY, String(t)); }
@@ -573,12 +638,14 @@
       if (!o.hasRecords()) { store.set(DIRTY_KEY, ""); emit(); return Promise.resolve(status); }   // 空の 内容は 送らない
       if (!c.ready() && !c.canSilent) { set("expired"); emit(); return Promise.resolve(status); }
       running = true;
+      startedAt = now();
       again = false;
       return Promise.resolve().then(o.text).then(function (text) {
         return c.backup(text, { auto: true });
       }).then(function (r) {
         running = false;
         busyN = 0;
+        review = false;
         if (r && r.held) { heldAt = (r.file && r.file.at) || ""; set("held-" + r.held); return status; }
         store.set(SENT_KEY, String(now()));
         // 控えて いる 間に また 変わったら、もう 1回
@@ -591,19 +658,23 @@
         running = false;
         again = false;
         var k = e && e.code;
-        if (k === "offline") set("offline");   // つながった とき（online）か つぎの 変更で
-        else if (k === "full") set("full");
-        else if (k === "busy" || k === "http") { set("busy"); schedule(BUSY_WAIT[Math.min(busyN++, BUSY_WAIT.length - 1)]); }
+        // offline: つながった 知らせ（online）は 家の Wi-Fi の 先だけ 切れた ときは 来ないので、混んで いる ときと 同じ 間隔で 送り直す（2026-12-04）
+        if (k === "offline" || k === "busy" || k === "http") { set(k === "offline" ? "offline" : "busy"); schedule(BUSY_WAIT[Math.min(busyN++, BUSY_WAIT.length - 1)]); }
+        else if (k === "full") { review = false; set("full"); }
         else set("expired");
         return status;
       });
     }
     // 止まって いた 控えを 戻した・上書きした あと
-    function clearHeld() { set(""); }
+    function clearHeld() { review = false; set(""); }
     // 戻した あとは 控えて いない 変更は ない（戻した 内容が ドライブの 控えと 同じ）
-    function clearDirty() {
-      store.set(DIRTY_KEY, "");
+    //   since: 手で 控えた ときの、中身を 取る 前の rev()。そのあとに 変わって いたら 印を 残して もう 1回 控える（2026-12-04）
+    function clearDirty(since) {
       if (waiting !== null) { timer.clear(waiting); waiting = null; }
+      if (since !== undefined && since !== seq) {
+        store.set(DIRTY_KEY, String(now()));
+        schedule(Math.max(quiet, gapLeft()));
+      } else store.set(DIRTY_KEY, "");
       emit();
     }
     // 「つなぎ直す」を 出すか: つないで いる・切れた・控えて いない 変更が ある（そろった ときだけ）
@@ -657,6 +728,8 @@
     return {
       changed: changed, run: run, clearHeld: clearHeld, clearDirty: clearDirty, needsReconnect: needsReconnect, nudge: nudge,
       status: function () { return status; }, dirty: function () { return !!dirtySince(); }, heldAt: function () { return heldAt; },
+      // 送って いる 途中か（update.js の 自動の 読みなおしが 待つ。返事が 来ない まま 5分 たったら 待たない）・変わった 回数（clearDirty の since）
+      running: function () { return running && now() - startedAt < 300000; }, rev: function () { return seq; },
       onChange: function (f) { subs.push(f); },
     };
   }
@@ -726,6 +799,12 @@
     if (!again && a.length === 1) return { open: a[0] };
     return { choose: a };
   }
+  //   見て いる 写し（cur）より 新しい 写しが あるか。古い（今日のもの では ない。old）ときは どれでも、今日の ものなら
+  //   同じ 子どもの 写しだけ（ボードが 別の ファイルに 控えはじめた。ほかの 家族の ボードとは 比べない。2026-12-04）
+  function viewNewer(list, id, old) {
+    var cur = (list || []).filter(function (f) { return f.id === id; })[0];
+    return !!cur && list.some(function (f) { return Date.parse(f.at) > Date.parse(cur.at) && (old || f.kids === cur.kids); });
+  }
   function assign(a, b) { for (var k in b) if (Object.prototype.hasOwnProperty.call(b, k)) a[k] = b[k]; return a; }
 
   // ---- アプリ（Capacitor の Android）: ネイティブの プラグインが あって、Google の 仕組みが ある 端末だけ ----
@@ -755,6 +834,12 @@
     return checking;
   }
   function nativeOn() { return nativeState === true && !!plugin(); }
+  // 起動の ときに 使えなかった（Play 開発者サービスの 更新中 など）なら、前に 戻った ときに 聞きなおす（2026-12-04。前は アプリを 開きなおすまで 控えが 動かなかった）
+  if (typeof document !== "undefined" && document.addEventListener) document.addEventListener("visibilitychange", function () {
+    if (document.hidden || nativeState !== false || !plugin()) return;
+    checking = null;
+    check();
+  });
 
   // 出すのは 1台で つかう ブラウザの Web 版で クライアント ID が ある とき、または アプリで Google の 仕組みが ある とき（2026-11-27）。
   //   どちらも データが この 端末に ある とき だけ（置いた端末に つないだ スマホ・QR の ブラウザ・見るだけの 画面では 出さない）
@@ -798,6 +883,7 @@
     // アプリの 写しを 置く 間隔（テストで 値を 見る）
     APP_TIMING: { quiet: APP_QUIET, maxWait: APP_MAX_WAIT, minGap: APP_MIN_GAP },
     viewChoice: viewChoice,
+    viewNewer: viewNewer,
     // 見るだけの 画面へ（…?view=1 で この ページを 開きなおす。閉じると 元の ページ。view.js）
     openView: function () { location.href = location.pathname + "?view=1"; },
     // アプリの Google の 仕組みを 確かめる（Promise<bool>。ブラウザは すぐ false）・アプリか

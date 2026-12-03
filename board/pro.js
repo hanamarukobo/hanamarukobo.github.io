@@ -53,7 +53,7 @@
     return out;
   }
   function kidName(k) { return esc(k.name) + (k.honor ? "<small>" + esc(k.honor) + "</small>" : ""); }
-  function visibleKids() { return (state.kids || []).filter(function (k) { return k.visible !== false; }); }
+  function visibleKids() { return (state.kids || []).filter(function (k) { return k.active !== false; }); }
 
   // 子ども ひとりの ふりかえり（「みました」の 日の 記録で かぞえる）
   function report(k, r) {
@@ -66,8 +66,9 @@
         best = Math.max(best, run);
         res.done.forEach(function (x) {
           if ((e.starts || []).indexOf(x.id) >= 0) selfStart++;   // 「いまから やる」を 押してから できた
-          done += x.count || 1;
-          byTask[x.name] = (byTask[x.name] || 0) + (x.count || 1);
+          var c = Number(x.count) || 1;
+          done += c;
+          byTask[x.name] = (byTask[x.name] || 0) + c;
         });
       } else run = 0;
     });

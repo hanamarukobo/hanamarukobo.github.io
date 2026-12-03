@@ -488,6 +488,38 @@
     inputs[inputs.length - 1].focus();
   });
 
+  // やること・がんばりチェックの 中（admin.html の iframe）
+  var FRAMES = { tasks: ["s-admin-frame", "only=tasks"], day: ["s-day-frame", "only=day"] };
+  //   ほかの タブで 保存した あと、先に 開いて いた 中は 古い まま だった（足した 子・やることが 出ない。2026-12-04）。
+  //   印（stale）を 付けて おき、その タブを 出す ときに 読みなおす。中に 書きかけが あれば 読みなおさない（次に 出す ときに また 見る）
+  var stale = {};
+  function frameWin(id) { return $(id).getAttribute("src") ? $(id).contentWindow : null; }
+  // 文字の 欄に 書きかけが あるか（保存した 値・はじめの 値と ちがう）
+  function typedIn(root) {
+    return Array.prototype.some.call(root.querySelectorAll("textarea, input[type=text]"), function (i) { return i.value !== i.defaultValue; });
+  }
+  function frameEditing(id) {
+    try {
+      var w = frameWin(id);
+      return !!w && ((w.unsavedSections ? w.unsavedSections() : []).length > 0 || typedIn(w.document));
+    } catch (e) { return false; }
+  }
+  function markStale(skip) { for (var p in FRAMES) if (FRAMES[p][0] !== skip) stale[FRAMES[p][0]] = true; }
+  Object.keys(FRAMES).forEach(function (p) {
+    var id = FRAMES[p][0];
+    $(id).addEventListener("load", function () {
+      var w = frameWin(id);
+      if (!w) return;
+      try {
+        // 中を さわって いる 間も「さわった」に 数える（iframe の 中の 操作は 親の 画面に 届かない。sleep.js）
+        ["pointerdown", "input", "keydown"].forEach(function (t) { w.document.addEventListener(t, function () { B.lastTouch = Date.now(); }, true); });
+        // 中で 保存したら、もう 一方の タブを 読みなおす（つないだ スマホは 保存の 知らせが ないので、押したら）
+        w.addEventListener("board:saved", function () { markStale(id); });
+        if (!window.BoardApi.local) w.document.addEventListener("click", function () { markStale(id); }, true);
+      } catch (e) { /* べつの 場所から ひらいた */ }
+    });
+  });
+
   // 左の 項目を えらぶと 右に その なかみ
   function showTab(page) {
     Array.prototype.forEach.call($("s-nav").children, function (b) { b.classList.toggle("on", b.dataset.page === page); });
@@ -503,8 +535,10 @@
     // やること・がんばりチェック（admin.html）は はじめて ひらいた ときに よむ。中で かえた ものは とじる ときに ボードへ
     if (page === "pro" && window.ProPage) window.ProPage.render();
     if (page === "kids") fitKidNames();
-    var frame = { tasks: ["s-admin-frame", "only=tasks"], day: ["s-day-frame", "only=day"] }[page];
+    var frame = FRAMES[page];
+    if (frame && stale[frame[0]] && !frameEditing(frame[0])) $(frame[0]).removeAttribute("src");
     if (frame && !$(frame[0]).getAttribute("src")) {
+      stale[frame[0]] = false;
       var url = window.BoardApi.adminUrl;
       $(frame[0]).src = url + (url.indexOf("?") < 0 ? "?" : "&") + "embed=1&" + frame[1];
     }
@@ -616,7 +650,10 @@
       return i.type === "checkbox" || i.type === "radio" ? (i.checked ? "1" : "0") : i.value;
     }).join("|");
     if (page === "board") v += "|" + window.CalPick.picked($("s-cal-device")).join(",");
-    return page === "kids" ? v + JSON.stringify(kidsEdit) : v;
+    // ごほうびの 絵は 欄が ないので 別に 見る（絵だけ 変えると 保存できなかった。2026-12-04）
+    return page === "kids" ? v + JSON.stringify(kidsEdit) + goalKids().map(function (k) {
+      return menuOf(k).map(function (m) { return m.icon; }).join(",");
+    }).join("|") : v;
   }
   function dirtyPages() { return SAVE_PAGES.filter(function (p) { return pageState(p) !== baseline[p]; }); }
   function refreshDirty() {
@@ -656,6 +693,17 @@
     if (document.readyState === "complete") go(); else window.addEventListener("load", go);
   });
 
+  // 10分 さわらなければ 閉じる（sleep.js が 呼ぶ。置いた 端末だけ。2026-12-04 ユーザーが 決めた。鍵を 開けた 設定が 出た ままに なって いた）。
+  //   保存して いない 変更・書きかけ・控えの 途中が あれば 閉じない
+  function idleClose() {
+    var DS = window.DriveStart;
+    if ($("settings").hidden || driveBusy || (DS && DS.busy()) || dirtyPages().length) return;
+    if (Object.keys(FRAMES).some(function (p) { return frameEditing(FRAMES[p][0]); }) || $("s-procode").value || typedIn($("s-page-pro"))) return;
+    if (DS) DS.close();
+    $("upd").hidden = true;
+    window.ParentLock.close();
+    closeSettings();
+  }
   function closeSettings() {
     $("settings").hidden = true;
     updateLan();   // 保存しないで 閉じたら、選んだ だけの「置いて…」の サーバーを 止める
@@ -667,6 +715,7 @@
       $(id).removeAttribute("src");
       reload = true;
     });
+    stale = {};
     if (reload) window.dispatchEvent(new Event("board:reload"));
   }
 
@@ -768,6 +817,8 @@
       renderLockHint();
       // 置いた端末: 保存で サーバーを はじめたら、その場で QR を 出す（前は 設定を 開きなおすまで「保存すると…」の まま。11-18 テスターの 声）
       renderLanGroup();
+      markStale();
+      refillKids(named);
       window.dispatchEvent(new Event("board:reload")); // カレンダーの週の始まり などを かきなおす
       setText("s-error", "");
       resetDirty();
@@ -780,6 +831,21 @@
       var why = window.BoardApi.connWhy(e);
       setText("s-error", why ? "保存できませんでした。" + why : "保存できませんでした（" + (e.message || "サーバーにつながりません") + "）");
     });
+  }
+  // 保存した あと、子どもの 欄を 保存した データで 作りなおす（2026-12-04）。前は 開いた ときの まま で、足した 子は 続けて 保存すると
+  //   もう 1人 ふえ、ごほうびは 次に 触ると 保存する 前の 中身に もどって いた。続けて 直して いたら（●）作りなおさない
+  function refillKids(named) {
+    function fill() {
+      var got = named.every(function (k) { return B.kids.some(function (b) { return b.name === k.name.trim(); }); });
+      if (!got && !$("settings").hidden) return;   // 保存の 前に 読んだ 分
+      window.removeEventListener("board:state", fill);
+      if ($("settings").hidden || pageState("kids") !== baseline.kids) return;
+      kidsEdit = JSON.parse(JSON.stringify(B.kids));
+      renderKidsEdit();
+      baseline.kids = pageState("kids");
+      refreshDirty();
+    }
+    window.addEventListener("board:state", fill);
   }
   $("s-cancel").addEventListener("click", function () { confirmClose(closeSettings); });
 
@@ -899,29 +965,38 @@
       renderDrive(driveErr(e));
     });
   }
-  $("s-drive-save").addEventListener("click", function () {
-    var c = window.Drive.client();
+  // はじめて つなぐ 前は、鍵が「なし」の 家だけ 計算問題（setup.js の first。2026-12-04）。つないだ あとは そのまま
+  function driveFirst(go) {
+    if (driveBusy) return;
+    if (window.Drive.client().linked()) go(); else window.ParentLock.first(go);
+  }
+  // Google の 許可。押した 処理の 中で そのまま 窓を 開く（gsi は「おうちの人」を 開いた ときに 読んで ある。まだなら 読んでから）
+  function driveToken(c) { return (c.tokenNow && c.tokenNow()) || c.token(); }
+  $("s-drive-save").addEventListener("click", function () { driveFirst(driveSave); });
+  function driveSave() {
+    var c = window.Drive.client(), since = 0;
     driveRun(AW("driveSaving"), function () {
       // 先に Google の 許可（押した すぐ あとで ないと Safari が 画面を 止める）
       // この 端末の ファイルだけを 書きかえる（ほかの 端末の 控えは 上書きしない。drive.js の backup）
-      return c.token().then(function () { return window.DataFile.text(); }).then(function (f) {
+      return driveToken(c).then(function () { since = window.Drive.auto().rev(); return window.DataFile.text(); }).then(function (f) {
         return c.backup(f.text);
       }).then(function (r) {
         if (!r) return null;
         // 手で 控えたら つないだ ことに する（つぎからは 自動で 控える）
         c.setLinked(true);
         window.Drive.auto().clearHeld();
-        window.Drive.auto().clearDirty();
+        window.Drive.auto().clearDirty(since);   // 控えて いる 途中に 変わった 分は、あとで もう 1回
         return AW("driveSaved");
       });
     });
-  });
+  }
   // ほかの 控えから 戻す: 一覧（drive-start.js の pick。見本の ①）→ 選ぶ → この 端末に 記録が あれば 並べて 確かめ（②）→
   //   先に この 端末の データを 控えて から 読みこむ（drive.js の useFile）
-  $("s-drive-restore").addEventListener("click", function () {
+  $("s-drive-restore").addEventListener("click", function () { driveFirst(driveRestore); });
+  function driveRestore() {
     var c = window.Drive.client();
     driveRun(AW("driveFinding"), function () {
-      return c.token().then(function () { c.setLinked(true); return c.list(); }).then(function (list) {
+      return driveToken(c).then(function () { c.setLinked(true); return c.list(); }).then(function (list) {
         if (!list.length) return AW("driveNone");
         window.DriveStart.pick(list, function (text) {
           afterRestore(function () { renderDrive(text); renderLockHint(); });
@@ -929,7 +1004,7 @@
         return "";
       });
     });
-  });
+  }
   // つなぎ直す（帯・ドライブの 欄）: 押した その場で Google の 窓 → 止まって いた 控えを すぐ 送る
   function driveReconnect() {
     var c = window.Drive.client();
@@ -989,8 +1064,12 @@
     $("s-view-open").textContent = AW("viewOpen");
   }
   // 開く: 設定を 閉じずに この ページを 見るだけの 画面で 開きなおす（保存して いない 変更が あれば 先に 聞く）
+  //   開いた 先に Google の 許可が あるので、まだ つないで いない（見た ことも ない）ときは 先に 計算問題（driveFirst と 同じ）
   $("s-view-open").addEventListener("click", function () {
-    confirmClose(function () { window.Drive.openView(); });
+    var known = false;
+    try { known = !!localStorage.getItem("view:file"); } catch (e) { /* 分からなければ 聞く */ }
+    function go() { confirmClose(function () { window.Drive.openView(); }); }
+    if (known) go(); else driveFirst(go);
   });
 
   // 説明は 設定の 上に ひらく（とじると 設定に もどる。はじめての ときの 説明は 設定を とおらないので、とじると そのまま ボード）
@@ -1121,4 +1200,5 @@
   })();
 
   B.updateLan = updateLan;
+  B.idleSettings = idleClose;
 })();

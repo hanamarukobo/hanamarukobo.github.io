@@ -19,21 +19,45 @@
     setTimeout(function () { t.classList.remove("show"); }, 1600);
   }
 
-  function load() {
-    return window.BoardApi.state().then(function (s) {
-      state = s;
-      if (!$("date").value) $("date").value = s.today;
-      renderDay();
-      renderGrad();
-      if (!$("pv-date").value) $("pv-date").value = s.today;
-      renderPreview();
+  var gen = 0;      // 押した・読んだ 回数（refresh の 返事が それより 古ければ 捨てる）
+  var seen = "";    // いま 出して いる データ（かわって いなければ 描きなおさない）
+  function show(s) {
+    var old = state && state.today;
+    state = s;
+    seen = JSON.stringify(s);
+    // 開いた まま 日が かわったら、「今日」を 見て いた 欄は 新しい 今日へ（べつの 日を 見て いれば そのまま。2026-12-04）
+    ["date", "pv-date"].concat($("once-name").value.trim() ? [] : ["once-date"]).forEach(function (id) {
+      if (!$(id).value || $(id).value === old) $(id).value = s.today;
     });
+    renderDay();
+    renderGrad();
+    renderPreview();
+  }
+  function load() {
+    gen++;
+    return window.BoardApi.state().then(show);
+  }
+  // 開いた まま 子どもが つけた チェックや、ほかの 端末で かえた ものを 出す（2026-12-04）: 30秒ごとと、画面が 前に 戻った とき。
+  //   やることの 設定は、ひらいて いる 行・保存して いない 変更が あれば さわらない（保存する ときに 合わせる。mergeTasks）
+  function refresh() {
+    if (!state || document.hidden || !shown()) return;
+    var g = gen, kids = JSON.stringify(state.kids);
+    window.BoardApi.state().then(function (s) {
+      if (g !== gen) return;
+      if (JSON.stringify(s) !== seen) show(s);
+      if (!dirty && !openKey && JSON.stringify(state.tasks) !== JSON.stringify(base)) startEdit();
+      if (JSON.stringify(state.kids) !== kids) { renderFilter(); renderOnceKids(); }
+    }).catch(function () { /* つぎの 回で */ });
+  }
+  // 設定の ほかの タブを 見て いる 間（iframe が 隠れて いる）は 読まない
+  function shown() {
+    try { return !window.frameElement || window.frameElement.getClientRects().length > 0; } catch (e) { return true; }
   }
 
-  function post(url, body) { return window.BoardApi.post(url, body); }
+  function post(url, body) { gen++; return window.BoardApi.post(url, body); }
 
   // やることの 値は ポイント（2026-11-12 に 円を やめた）
-  function u(n) { return n + "ポイント"; }
+  function u(n) { return esc(n) + "ポイント"; }
 
   // 「表示」を外した子は出さない
   function visibleKids() { return state.kids.filter(function (k) { return k.active !== false; }); }
@@ -46,6 +70,7 @@
   function taskCount(t, e) { return window.BoardApi.taskCount(t, e); }
 
   // ---- がんばりチェック ----
+  var lastApprove = ["", 0];   // さいごに「みました」を 押した 子と 時刻
   var bundleOpen = {};   // 中身を ひらいて いる 子（「もう できる」の ▸）
   function renderDay() {
     var date = $("date").value;
@@ -76,13 +101,13 @@
           (n ? " checked" : "") + '><span class="tn">' + esc(t.name) +
           // 「いまから やる」を 押した やること（子どもが 自分から はじめた）
           ((e.starts || []).indexOf(t.id) >= 0 ? ' <small class="self">自分から始めた</small>' : "") +
-          (t.repeat.type === "perweek" ? ' <small class="muted">週に' + t.repeat.n + '回・今週' + window.BoardApi.weekDone(state, t, k.id, date) + '回</small>' : "") +
+          (t.repeat.type === "perweek" ? ' <small class="muted">週に' + esc(t.repeat.n) + '回・今週' + window.BoardApi.weekDone(state, t, k.id, date) + '回</small>' : "") +
           '</span><span class="yen">' + u(yen) + '</span></label>';
       }).join("") || '<p class="muted">この日のやることはありません</p>';
       var need = list.filter(function (t) { return window.BoardApi.required(t, e); });
       var done = need.filter(function (t) { return taskCount(t, e) > 0; }).length;
       var info = e.approved && e.result
-        ? e.result.done.length + "/" + e.result.total + "個・" + u(e.result.yen)
+        ? e.result.done.length + "/" + esc(e.result.total) + "個・" + u(e.result.yen)
         : done + "/" + need.length + "個できた";
       return '<div class="kid"><div class="row spread"><h3>' + esc(k.name) + '</h3><span class="muted">' + info + '</span></div>' +
         tasks +
@@ -98,7 +123,8 @@
     var checks = Array.prototype.map.call(
       document.querySelectorAll('input[data-kid="' + kid + '"]:checked'),
       function (x) { return x.dataset.task; });
-    post("/api/parent/day", { date: date, kid: kid, checks: checks, counts: e.counts, approved: e.approved })
+    // かえた 1つ（task）だけ 入れかわる。丸ごとの checks・counts は task を 知らない 前の 版の 置いた端末の ため
+    post("/api/parent/day", { date: date, kid: kid, task: { id: cb.dataset.task, done: cb.checked }, checks: checks, counts: e.counts, approved: e.approved })
       .then(load).catch(function (err) { toast(window.Words.adult("saveFail") + ": " + err.message); load(); });
   });
 
@@ -106,7 +132,7 @@
   function toTasks(key) {
     var q = key.split(":");
     post("/api/parent/ungraduate", { kid: q[0], taskId: q[1] })
-      .then(function () { toast(window.Words.adult("taskBack")); return load(); })
+      .then(function () { toast(window.Words.adult("taskBack")); return load(); }).then(syncEdit)
       .catch(function (err) { toast(window.Words.adult("saveFail") + ": " + err.message); });
   }
 
@@ -121,14 +147,18 @@
     if (d.cnt) {
       var ce = entry(date, d.kid), counts = Object.assign({}, ce.counts);
       counts[d.cnt] = Math.max(0, (counts[d.cnt] || 0) + parseInt(d.delta, 10));
-      post("/api/parent/day", { date: date, kid: d.kid, checks: ce.checks, counts: counts, approved: ce.approved })
+      post("/api/parent/day", { date: date, kid: d.kid, task: { id: d.cnt, delta: parseInt(d.delta, 10) }, checks: ce.checks, counts: counts, approved: ce.approved })
         .then(load).catch(function (err) { toast(window.Words.adult("saveFail") + ": " + err.message); load(); });
       return;
     }
     var kid = d.approve;
     if (!kid) return;
+    // 続けて 2度 押した ときに、すぐ 取り消しに ならない ように
+    if (kid === lastApprove[0] && Date.now() - lastApprove[1] < 1000) return;
+    lastApprove = [kid, Date.now()];
     var e = entry(date, kid);
-    post("/api/parent/day", { date: date, kid: kid, checks: e.checks, counts: e.counts, approved: !e.approved })
+    // チェックは 送らない（この 一覧が 古い とき、子どもが あとから つけた 分を 消して しまう。2026-12-04）
+    post("/api/parent/day", { date: date, kid: kid, approved: !e.approved })
       .then(function () { toast(e.approved ? window.Words.adult("unapproved") : "みました！"); return load(); })
       .catch(function (err) { toast(window.Words.adult("saveFail") + ": " + err.message); });
   });
@@ -141,7 +171,7 @@
   }
   $("prev").addEventListener("click", function () { shiftDate(-1); });
   $("next").addEventListener("click", function () { shiftDate(1); });
-  $("today-btn").addEventListener("click", function () { $("date").value = state.today; renderDay(); });
+  $("today-btn").addEventListener("click", function () { $("date").value = ymd(new Date()); renderDay(); refresh(); });
   $("date").addEventListener("change", renderDay);
 
   // ---- できるようになったこと（「もう できる」に まとめる） ----
@@ -167,12 +197,12 @@
         // 本人の 感想は 聞かない・出さない（2026-11-05 から。小さい子は おうちの人が 書く ことに なるので。前の 感想は データに のこるだけ）
         var form = gradOpen === key
           ? '<div class="g-form"><b>まとめる前に、お子さんと「できるようになったね」と話してみてください。</b>' +
-            '<div class="row"><button data-g-cancel="1">やめる</button><button class="primary" data-g-go="' + key + '">「もう できる」にまとめる</button></div></div>'
+            '<div class="row"><button data-g-cancel="1">やめる</button><button class="primary" data-g-go="' + esc(key) + '">「もう できる」にまとめる</button></div></div>'
           : "";
         return '<div class="g-row' + (x.st.ready ? " ready" : "") + '"><div class="g-sum">' +
           '<span class="g-name">' + esc(x.t.name) + '</span>' +
           '<span class="g-tag">' + (x.st.ready ? "もう できるかも" : "まだ練習中") + '</span>' +
-          (gradOpen === key ? "" : '<button data-g-open="' + key + '">まとめる</button>') +
+          (gradOpen === key ? "" : '<button data-g-open="' + esc(key) + '">まとめる</button>') +
           '</div>' + form + '</div>';
       }).join("") || '<p class="muted">毎日・曜日のやることがありません</p>';
       var done = graduations(k.id).map(function (g) {
@@ -194,7 +224,7 @@
     if (d.gGo) {
       var p = d.gGo.split(":");
       post("/api/parent/graduate", { kid: p[0], taskId: p[1] })
-        .then(function () { gradOpen = null; toast("「もう できる」にまとめました。おめでとう！"); return load(); })
+        .then(function () { gradOpen = null; toast("「もう できる」にまとめました。おめでとう！"); return load(); }).then(syncEdit)
         .catch(function (err) { toast(window.Words.adult("saveFail") + ": " + err.message); });
       return;
     }
@@ -208,10 +238,12 @@
   // ---- やることの設定（家族で1つのリスト。1件ごとに だれが・いつ） ----
   //   ふだんは「毎日・みんな」。曜日・1回だけ・子どもごとの ポイント・ごぜん/ごご は 行をひらいたときだけ出す
   var WD = ["日", "月", "火", "水", "木", "金", "土"];
-  var editing = [], dirty = false, filterKid = null, openKey = null, seq = 0;
+  var editing = [], base = [], dirty = false, filterKid = null, openKey = null;   // base: 編集を はじめた ときの 一覧
   var PALETTE = window.KID_PALETTE;
 
-  function keyOf(t) { return t.id || t._k; }
+  function keyOf(t) { return t.id; }
+  // 足す やることの id は ここで つける（返事が 来ずに もう一度 保存しても 2つに ならない ように）
+  function newId() { return "t" + Math.random().toString(16).slice(2, 10); }
   function kidName(id) { var k = state.kids.filter(function (k) { return k.id === id; })[0]; return k ? k.name : "?"; }
   function kidColor(id) {
     var k = state.kids.filter(function (k) { return k.id === id; })[0];
@@ -242,12 +274,36 @@
       if (d === "0,6") return "土日";
       return r.days.map(function (x) { return WD[x]; }).join("・");
     }
-    if (r.type === "perweek") return "週に" + r.n + "回";
+    if (r.type === "perweek") return "週に" + esc(r.n) + "回";
     return "毎日";
   }
 
+  function copy(v) { return v === undefined ? v : JSON.parse(JSON.stringify(v)); }
+  function byId(list) { var o = Object.create(null); list.forEach(function (t) { o[t.id] = t; }); return o; }
+  // 編集中の 一覧に、はじめた あとに かわった 分（latest）を 合わせる（2026-12-04。「まとめる」の あとの 保存で「もう できる」の ポイントが
+  //   戻ったり、ボードで 足した 1回だけの やることが 消えたり した）。自分が さわって いない 欄は 新しい 値、増えた ものは 足す、消えた ものは 外す
+  function mergeTasks(latest) {
+    var was = byId(base), now = byId(latest), mine = byId(editing);
+    function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+    return editing.filter(function (t) { return now[t.id] || !was[t.id] || !same(t, was[t.id]); }).map(function (t) {
+      var a = was[t.id], b = now[t.id], out = copy(t);
+      if (a && b) Object.keys(Object.assign({}, a, b)).forEach(function (f) {
+        if (!same(t[f], a[f])) return;
+        if (f in b) out[f] = copy(b[f]); else delete out[f];
+      });
+      return out;
+    }).concat(latest.filter(function (t) { return !was[t.id] && !mine[t.id]; }).map(copy));
+  }
+  // まとめる・やることに戻す の あと。ひらいて いる 行・保存して いない 変更は そのまま
+  function syncEdit() {
+    editing = mergeTasks(state.tasks);
+    base = copy(state.tasks);
+    renderTaskEdit();
+  }
+
   function startEdit() {
-    editing = JSON.parse(JSON.stringify(state.tasks));
+    editing = copy(state.tasks);
+    base = copy(state.tasks);
     dirty = false;
     openKey = null;
     renderFilter();
@@ -314,18 +370,19 @@
     $("save-tasks").disabled = !dirty;
   }
 
-  function taskRow(t) {
-    var i = editing.indexOf(t), key = keyOf(t), open = key === openKey, count = t.kind === "count";
+  function rowHead(t) {
     var who = t.kids
       ? '<span class="dots">' + t.kids.map(function (id) { return '<span class="dot" style="background:' + kidColor(id) + '"></span>'; }).join("") + '</span>'
       : '<span class="everyone">みんな</span>';
-    var yenText = t.yenByKid ? "子どもごと" : u(t.yen) + (count ? "×回" : "");
-    var html = '<div class="t-row' + (t.active ? "" : " off") + '">' +
-      '<div class="t-sum" data-open="' + i + '">' +
-      '<span class="t-name">' + (esc(t.name) || '<span class="muted">（名前）</span>') + (t.important && !t.bundle ? ' <span class="t-imp">だいじ</span>' : "") +
+    var yenText = t.yenByKid ? "子どもごと" : u(t.yen) + (t.kind === "count" ? "×回" : "");
+    return '<span class="t-name">' + (esc(t.name) || '<span class="muted">（名前）</span>') + (t.important && !t.bundle ? ' <span class="t-imp">だいじ</span>' : "") +
         (t.kana ? '<small>' + esc(t.kana) + '</small>' : "") + gradMark(t) + '</span>' +
-      '<span class="t-when">' + whenText(t) + '</span>' + who + '<span class="t-yen">' + yenText + '</span></div>';
-    if (open) html += taskEditor(t, i);
+      '<span class="t-when">' + whenText(t) + '</span>' + who + '<span class="t-yen">' + yenText + '</span>';
+  }
+  function taskRow(t) {
+    var i = editing.indexOf(t);
+    var html = '<div class="t-row' + (t.active ? "" : " off") + '"><div class="t-sum" data-open="' + i + '">' + rowHead(t) + '</div>';
+    if (keyOf(t) === openKey) html += taskEditor(t, i);
     return html + '</div>';
   }
 
@@ -365,15 +422,15 @@
         return chip(n + "回", r.n === n, 'data-i="' + i + '" data-pern="' + n + '"');
       }).join("") + ' <span class="muted">週のどこかでできればよい</span>';
     } else if (r.type === "once") {
-      when += ' <input type="date" data-i="' + i + '" data-f="date" value="' + (r.date || state.today) + '">';
+      when += ' <input type="date" data-i="' + i + '" data-f="date" value="' + esc(r.date || state.today) + '">';
     }
     var assigned = kids.filter(function (k) { return !t.kids || t.kids.indexOf(k.id) >= 0; });
-    var yen = '<input type="number" min="0" data-i="' + i + '" data-f="yen" value="' + t.yen + '">' + (count ? " × 回数" : "") +
+    var yen = '<input type="number" min="0" data-i="' + i + '" data-f="yen" value="' + esc(t.yen) + '">' + (count ? " × 回数" : "") +
       ' <label class="muted"><input type="checkbox" data-i="' + i + '" data-f="byKid"' + (t.yenByKid ? " checked" : "") + '> 子どもごとに変える</label>';
     if (t.yenByKid) {
       yen += '<div class="by-kid">' + assigned.map(function (k) {
         var v = t.yenByKid.hasOwnProperty(k.id) ? t.yenByKid[k.id] : t.yen;
-        return '<label>' + esc(k.name) + ' <input type="number" min="0" data-i="' + i + '" data-yenkid="' + esc(k.id) + '" value="' + v + '"></label>';
+        return '<label>' + esc(k.name) + ' <input type="number" min="0" data-i="' + i + '" data-yenkid="' + esc(k.id) + '" value="' + esc(v) + '"></label>';
       }).join("") + '</div>';
     }
     return '<div class="t-edit">' + nameFields(t, i) +
@@ -395,7 +452,7 @@
   function bundleEditor(t, i) {
     return '<div class="t-edit">' + nameFields(t, i) +
       '<span>中身</span><span class="muted">' + (esc(bundleNames(t)) || "（まだありません）") + '。子どもは開いて「ぜんぶ できた！」を押し、1つと数えます。中身は「できるようになったこと」の欄で変えます。</span>' + slotChips(t, i) +
-      '<span>ポイント</span><span><input type="number" min="0" data-i="' + i + '" data-f="yen" value="' + t.yen + '">' +
+      '<span>ポイント</span><span><input type="number" min="0" data-i="' + i + '" data-f="yen" value="' + esc(t.yen) + '">' +
       ' <span class="muted">（まとめたやることの合計から始まります）</span></span>' +
       '<div class="t-actions"><label class="muted"><input type="checkbox" data-i="' + i + '" data-f="active"' + (t.active ? " checked" : "") + '> 使う</label></div>' +
       '</div>';
@@ -480,32 +537,43 @@
     } else return;
     dirty = true;
     $("save-tasks").disabled = false;
-  });
-  // なまえ・ポイントは 入れおわったら 一覧の 表示に 反映する
-  $("task-list").addEventListener("change", function (ev) {
-    if (ev.target.type === "text" || ev.target.type === "number" || ev.target.type === "date") renderTaskEdit();
+    // 一覧の 見出しだけ その場で 直す（前は 入れおわった ときに 全部 描きなおし、その とき 押した ボタンの 1回目が 効かなかった。2026-12-04）
+    var row = el.closest(".t-row");
+    row.querySelector(".t-sum").innerHTML = rowHead(t);
+    // 子どもごとの ポイントを まだ 入れて いない 子は、ふつうの ポイントと 同じ
+    if (d.f === "yen" && t.yenByKid) Array.prototype.forEach.call(row.querySelectorAll("[data-yenkid]"), function (x) {
+      if (!t.yenByKid.hasOwnProperty(x.dataset.yenkid)) x.value = t.yen;
+    });
   });
 
   $("add-task").addEventListener("click", function () {
-    var t = { id: "", _k: "new" + (++seq), name: "", kind: "check", yen: commonYen(), kids: filterKid ? [filterKid] : null,
+    var t = { id: newId(), name: "", kind: "check", yen: commonYen(), kids: filterKid ? [filterKid] : null,
       repeat: { type: "daily" }, slot: null, active: true };
     editing.push(t);
-    openKey = t._k;
+    openKey = t.id;
     changed();
     var inputs = document.querySelectorAll('#task-list input[data-f="name"]');
     if (inputs.length) inputs[inputs.length - 1].focus();
   });
 
-  function saveTasks(message) {
-    return post("/api/parent/tasks", { tasks: editing })
-      .then(function () { toast(message || window.Words.adult("saved")); return load(); })
-      .then(startEdit)
-      .catch(function (err) { toast(window.Words.adult("saveFail") + ": " + err.message); });
+  // 保存の 直前に 読みなおして、ほかで かわった 分と 合わせてから 送る。known は いま ある やることの id（送る 間に 増えた ものを 消さない。api.js）。
+  //   add: いっしょに 足す 1回だけの やること。できたら true
+  var saving = false;
+  function saveTasks(message, add) {
+    if (saving) return Promise.resolve(false);
+    saving = true;
+    return window.BoardApi.state().then(function (s) {
+      var next = mergeTasks(s.tasks);
+      if (add) next = next.filter(function (t) { return t.id !== add.id; }).concat([add]);
+      return post("/api/parent/tasks", { tasks: next, known: s.tasks.map(function (t) { return t.id; }) });
+    }).then(function () { toast(message || window.Words.adult("saved")); return load(); })
+      .then(function () { saving = false; startEdit(); return true; })
+      .catch(function (err) { saving = false; toast(window.Words.adult("saveFail") + ": " + err.message); return false; });
   }
   $("save-tasks").addEventListener("click", function () { saveTasks(); });
 
   // ---- 1回だけ（名前・日にち・だれ だけで たす。すぐ保存する） ----
-  var onceKids = [];
+  var onceKids = [], onceId = null;
   function renderOnceKids() {
     onceKids = filterKid ? [filterKid] : visibleKids().map(function (k) { return k.id; });
     drawOnceKids();
@@ -528,10 +596,11 @@
     if (!onceKids.length) return toast("だれがやるか選んでください");
     if (dirty && !confirm("保存していない変更も一緒に保存します。よろしいですか？")) return;
     var all = visibleKids().map(function (k) { return k.id; });
-    editing.push({ id: "", name: name, kind: "check", yen: parseInt($("once-yen").value, 10) || 0,
+    onceId = onceId || newId();
+    saveTasks("たしました", { id: onceId, name: name, kind: "check", yen: parseInt($("once-yen").value, 10) || 0,
       kids: all.every(function (id) { return onceKids.indexOf(id) >= 0; }) ? null : onceKids.slice(),
-      repeat: { type: "once", date: $("once-date").value || state.today }, slot: null, active: true });
-    saveTasks("たしました").then(function () { $("once-name").value = ""; });
+      repeat: { type: "once", date: $("once-date").value || state.today }, slot: null, active: true })
+      .then(function (ok) { if (ok) { $("once-name").value = ""; onceId = null; } });
   });
   function resetOnce() {
     $("once-date").value = state.today;
@@ -607,7 +676,7 @@
   if (document.body.classList.contains("embed")) {
     try {
       var pcs = getComputedStyle(window.parent.document.body), rs = document.documentElement.style;
-      [["--text", "--text"], ["--muted", "--muted"], ["--orange", "--orange"], ["--pink", "--pink"], ["--card", "--card"]].forEach(function (v) {
+      [["--text", "--text"], ["--muted", "--muted"], ["--orange", "--orange"], ["--pink", "--pink"], ["--card", "--card"], ["--bg1", "--bg"]].forEach(function (v) {
         var val = pcs.getPropertyValue(v[0]).trim();
         if (val) rs.setProperty(v[1], val);
       });
@@ -629,6 +698,12 @@
     startEdit();
     resetOnce();
     if (window.showEmbed) window.showEmbed();
+    setInterval(refresh, 30000);
+    document.addEventListener("visibilitychange", refresh);
+    // 設定の ほかの タブから 戻った とき（iframe が 見えた とき）
+    if (window.IntersectionObserver) new IntersectionObserver(function (list) {
+      if (list[list.length - 1].isIntersecting) refresh();
+    }).observe(document.querySelector("main"));
   }).catch(function (err) {
     // 読めない ときは 空の ままに しない（つないだ スマホで 空だった。11-18）。理由を 出す
     console.error(err);

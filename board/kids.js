@@ -142,14 +142,16 @@
   function nameHtml(k) { return esc(k.name) + (k.honor ? '<small class="honor">' + esc(k.honor) + '</small>' : ""); }
 
   // やることの 値の たんいは ポイント（2026-11-12 に 円を やめた。前の「円」の 数は そのまま ポイントとして よむ）
-  function unit(n) { return W("point", { n: n }); }
+  //   数は 数に して から 出す（読み込んだ ファイルの 中の 文字が そのまま HTML に 入らないように。2026-12-04。呼び方 parent も）
+  function unit(n) { return W("point", { n: num(n) }); }
+  function num(v) { return Number(v) || 0; }
 
   // 子どもに見せる ことば（words.js）。L は いま かいている ところの だんかい
   //   トップの ボタン・がんばりカレンダー・できるようになったこと: その子
   var L = "lower";
   function W(key, vars) {
     var parent = (state && state.settings && state.settings.parentName) || "ママ・パパ";
-    return window.Words.t(key, L, Object.assign({ parent: parent }, vars || {}));
+    return window.Words.t(key, L, Object.assign({ parent: esc(parent) }, vars || {}));
   }
   function ICON(name) { return window.Words.icon(name); }
   // 文の だんかい（ふりがなを えらんだ 子は "ruby"。words.js の textLevel）。年齢の めやすは findKid(id).level
@@ -184,7 +186,7 @@
     var e = entry(date, kid);
     if (!e.approved || !e.result) return null;
     var r = e.result;
-    return { done: r.done.length, total: r.total, yen: r.yen, flower: r.done.length > 0 };
+    return { done: r.done.length, total: num(r.total), yen: num(r.yen), flower: r.done.length > 0 };
   }
 
   // その月の はなまるの 日の 数（月の ポイントと できた 数の 集計は 2026-11-05 に なくした）
@@ -216,18 +218,24 @@
 
   // ---- トップの ボタン ----
   // 人数と なまえの ながさで、はいる かたちを えらぶ
-  //   big: 大きいボタン（2人まで） / row: よこならびの小さいボタン（4人まで） / icon: まるいアイコン（はいらなければ よこスワイプ）
+  //   big: 大きいボタン（2人まで） / row: よこならびの小さいボタン（4人まで） / icon: まるいアイコン（5人から。前の 版の データだけ。よこスワイプ）
   var FONT = { big: [30, 18], row: [24, 14], icon: [22, 12] };
   var lastHtml = "";
 
+  //   スマホの 縦は 2列で 大きい（style.css の body.tall の 32px）。入らない 名前だけ 20px まで 小さく する（2026-12-04。
+  //   前は 小さく できず、7字 くらいの 名前で みんなが 名前の ない まるい アイコンに なった）
   function fitNames(box, mode) {
-    var ok = true;
+    var ok = true, tall = document.body.classList.contains("tall") && mode !== "icon", font = tall ? [32, 20] : FONT[mode];
     Array.prototype.forEach.call(box.querySelectorAll(".name"), function (el) {
-      var size = FONT[mode][0];
-      el.style.fontSize = size + "px";
-      while (el.scrollWidth > el.clientWidth && size > FONT[mode][1]) {
+      var size = font[0];
+      el.classList.remove("long");
+      function set() { el.style.setProperty("font-size", size + "px", tall ? "important" : ""); }
+      set();
+      // スマホの 縦の 長い 名前は 右上の しるしに かからない 幅に（style.css の .name.long）
+      if (tall && el.scrollWidth > el.clientWidth) el.classList.add("long");
+      while (el.scrollWidth > el.clientWidth && size > font[1]) {
         size -= 2;
-        el.style.fontSize = size + "px";
+        set();
       }
       if (el.scrollWidth > el.clientWidth) ok = false;
     });
@@ -249,7 +257,8 @@
   }
 
   function layoutKids(box, n) {
-    var modes = n <= 2 ? ["big", "row", "icon"] : n <= 4 ? ["row", "icon"] : ["icon"];
+    // 4人までは カードの 形を たもつ。いちばん 小さい 字でも 入らない 名前は「…」（CSS。2026-12-04）
+    var modes = n <= 2 ? ["big", "row"] : n <= 4 ? ["row"] : ["icon"];
     box.style.setProperty("--n", n);
     for (var i = 0; i < modes.length; i++) {
       box.className = "kids mode-" + modes[i];
@@ -483,8 +492,64 @@
     return fresh[fresh.length - 1];
   }
 
+  // ---- 2度押し（2026-12-04）----
+  // 送って いる 間は つぎを 受けない（「こうかんした」が 2回分 へる・おさいふの 行が 2つに なる・「みました」が すぐ 取り消しに なる）。
+  //   paint(on): ボタンを 押せない 見た目に する。返事が 来なければ 25びょうで また 押せるように する。wallet.js も 使う
+  function gate(paint) {
+    var on = false, timer = null;
+    function set(v) { on = v; clearTimeout(timer); if (v) timer = setTimeout(function () { set(false); }, 25000); paint(v); }
+    return {
+      on: function () { return on; },
+      run: function (send) {
+        if (on) return Promise.resolve(false);
+        set(true);
+        return send().then(function (r) { set(false); return r; }, function (e) { set(false); throw e; });
+      }
+    };
+  }
+  // 窓が 閉じた すぐ あと、2度目の タップが 下の 画面の やることなどに 届かない ように（0.4びょう）
+  var hushTo = 0;
+  function hush() { hushTo = Date.now() + 400; }
+  document.addEventListener("click", function (ev) {
+    if (Date.now() < hushTo) { ev.preventDefault(); ev.stopImmediatePropagation(); }
+  }, true);
+  // おうちの人の ボタン（みました・とりけす・こうかんした）。おわって 1びょうは、同じ 場所に 出る つぎの ボタンも 押せない（うすく 見せる）
+  var actHold = 0, act = gate(paintAct);
+  function actOff() { return act.on() || Date.now() < actHold; }
+  function paintAct() {
+    ["kv-approve", "kv-undo", "kv-exchange"].forEach(function (id) { if ($(id)) $(id).disabled = actOff(); });
+  }
+  function runAct(send, cheer) {
+    act.run(send).then(function (r) {
+      if (r === false) return;
+      actHold = Date.now() + 1000;
+      setTimeout(paintAct, 1020);
+      paintAct();
+      if (cheer) confetti();
+      return load();
+    }).catch(adultFail);
+  }
+
+  // 保存できなかった ときの 短い 知らせ（子どもが 押した ときは ひらがな、おうちの人が 押した ときは 大人向け）
+  var noteTimer = null;
+  function note(html) {
+    var el = $("kid-note");
+    el.innerHTML = html;
+    el.hidden = false;
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(function () { el.hidden = true; }, 4000);
+  }
+  function kidFail(e) { console.error(e); if (openKid) L = levelOf(openKid); note(W("saveFailKid")); }
+  function adultFail(e) {
+    console.error(e);
+    var fail = window.Words.adult("saveFail");
+    note(esc(window.BoardApi.connWhy(e) || (e && e.status === 507 && e.message.indexOf(fail) < 0 ? fail + "（" + e.message + "）" : fail)));
+  }
+
   function closeKidView() {
     closeBundle();
+    // 「どれを めざす？」の 窓も 消す（のこると 別の 子を ひらいた ときに 前の 子の ごほうびが 出た）
+    Array.prototype.forEach.call(document.querySelectorAll(".gp-veil"), function (el) { el.remove(); });
     if (window.Wallet) window.Wallet.exit();
     openKid = null;
     viewDate = null;
@@ -573,7 +638,7 @@
       (many ? '<span class="kv-goal-dots">' + g.menu.map(function (it) { return '<i' + (it.id === g.pick ? ' class="on"' : "") + '></i>'; }).join("") + '</span>' : "") +
       '<span class="kv-goal-left">' + (g.reached
         // とどいたら おうちの人が「こうかんした」（鍵を たしかめてから）。取り消しは ない（2026-11-18。ずれたら おうちで おさいふの 記録などで 合わせる）
-        ? '<button class="kv-exchange" id="kv-exchange">' + W("goalExchange") + '</button>'
+        ? '<button class="kv-exchange" id="kv-exchange"' + (actOff() ? " disabled" : "") + '>' + W("goalExchange") + '</button>'
         : W("goalLeft", { x: g.size - g.progress })) + '</span>' +
       (many ? '<span class="kv-goal-chg">' + W("goalChange") + ' ▸</span>' : "") + '</div>' +
       // できたけど まだ みて もらって いない ポイント（ふえる しくみを 子どもにも わかるように）
@@ -595,7 +660,7 @@
       // なおせない みた日は、みた ときに きろくした なかみ（その あと やることや ねだんを かえても そのまま）
       $("kv-progress").innerHTML = r0.total ? W("progress", { t: r0.total, d: r0.done }) : "";
       $("kv-list").innerHTML = e0.result.done.map(function (x) {
-        var n = x.count || 1;
+        var n = num(x.count) || 1;
         return '<li class="done locked"><span class="box">' + ICON("hanamaru") + '</span>' +
           '<span class="name">' + esc(x.name) + (n > 1 ? ' <span class="per">×' + n + '</span>' : "") + '</span>' +
           '<span class="money">' + unit(x.yen * n) + '</span></li>';
@@ -605,12 +670,12 @@
       $("kv-list").innerHTML = listHtml();
     }
     function listHtml() { return grouped(tasks, function (t) {
-      var n = taskCount(t, e0), cls = (n > 0 ? "done" : "") + lock, yen = yenOf(t, kid);
+      var n = taskCount(t, e0), cls = (n > 0 ? "done" : "") + lock, yen = num(yenOf(t, kid));
       var name = taskHtml(t, kid) + (t.repeat.type === "once" ? '<span class="once">' + W("todayOnly") + '</span>' : "");
       if (t.repeat.type === "perweek") {
         // 週に何回: のこりの 回数。ほかの 日で とどいた 週は「こんしゅう できた」で おせない
-        var other = window.BoardApi.weekDone(state, t, kid, day, day), left = t.repeat.n - other - n;
-        if (!n && other >= t.repeat.n) {
+        var other = window.BoardApi.weekDone(state, t, kid, day, day), left = num(t.repeat.n) - other - n;
+        if (!n && other >= num(t.repeat.n)) {
           return '<li class="done locked weekdone" data-task="' + esc(t.id) + '"><span class="box">' + ICON("hanamaru") + '</span>' +
             '<span class="name">' + taskHtml(t, kid) + '<span class="once week">' + W("weekDone") + '</span></span>' +
             '<span class="money"></span></li>';
@@ -656,8 +721,8 @@
     // 1台で 使うときは、ここで おうちの人が「みました」を おす（鍵を たしかめてから）。1つも できていない ときは 出さない
     if (e0.approved || (p0.total && p0.done)) {
       act = e0.approved
-        ? '<button class="kv-undo" id="kv-undo">' + W("approveUndo") + '</button>'
-        : '<button class="kv-approve" id="kv-approve">' + W("approveBtn") + '</button>';
+        ? '<button class="kv-undo" id="kv-undo"' + (actOff() ? " disabled" : "") + '>' + W("approveUndo") + '</button>'
+        : '<button class="kv-approve" id="kv-approve"' + (actOff() ? " disabled" : "") + '>' + W("approveBtn") + '</button>';
     }
     // すぎた日・すぎた月を 見ている ときは「きょうに もどる」
     var back = isToday && !viewMonth ? "" : '<button class="kv-back-today" id="kv-back-today">' + W("backToday") + '</button>';
@@ -688,10 +753,11 @@
       // Web 版で ドライブに つないで いて 通行証が 切れて いたら、「みました」の ついでに 取りなおす（鍵の あと・押した 処理の 中で 同期で。
       //   drive.js の nudge。子どもの 操作では 呼ばない）
       if (on && window.Drive && window.Drive.on()) window.Drive.auto().nudge();
-      var e = entry(day, kid);
-      window.BoardApi.post("/api/parent/day", { date: day, kid: kid, checks: e.checks, counts: e.counts || {}, approved: on })
-        .then(function () { if (on) confetti(); return load(); })
-        .catch(function (err) { console.error(err); });
+      // チェックの 中身は 送らない（開いた あとに ほかの 端末で ついた チェックを 消さない。受け側は いまの 記録を そのまま 使う。2026-12-04）。
+      //   この 画面の チェックを 送って いる 途中なら、それが すんで から 送る（あとに なると「みました」が 取り消しに なる）
+      runAct(function () {
+        return lastPost.then(function () { return window.BoardApi.post("/api/parent/day", { date: day, kid: kid, approved: on }); });
+      }, on);
     });
   }
 
@@ -701,14 +767,13 @@
       if (ev.target.closest(".kv-goal.pick")) openGoalPick();
       return;
     }
+    if (actOff()) return;
     var kid = openKid;
     window.ParentLock.ask(function () {
       // おさいふを 使う 子で、お金の ごほうび（金額の ある もの）は「おさいふに 入れますか？」を 聞く（入れない・金額を 直すも できる。wallet.js）
       var k = state.kids.filter(function (x) { return x.id === kid; })[0], it = goalOf(kid).item;
       if (k && k.wallet && it.yen > 0 && window.Wallet) return window.Wallet.askExchange(it);
-      window.BoardApi.post("/api/parent/goal-exchange", { kid: kid })
-        .then(function () { confetti(); return load(); })
-        .catch(function (err) { console.error(err); });
+      runAct(function () { return window.BoardApi.post("/api/parent/goal-exchange", { kid: kid }); }, true);
     });
   });
 
@@ -736,7 +801,7 @@
       if (!b || b.dataset.pick === g.pick) return;
       window.BoardApi.post("/api/kid/goal-pick", { kid: openKid, pick: b.dataset.pick })
         .then(function () { return load(); })
-        .catch(function (err) { console.error(err); });
+        .catch(kidFail);
     });
   }
 
@@ -748,6 +813,7 @@
     renderKidView();
   });
   $("kv-status").addEventListener("click", function (ev) {
+    if (actOff() && ev.target.closest("#kv-approve, #kv-undo")) return;
     if (ev.target.closest("#kv-approve")) return approve(true, viewDate);
     if (ev.target.closest("#kv-undo")) return approve(false, viewDate);
     if (!ev.target.closest("#kv-back-today")) return;
@@ -771,6 +837,8 @@
     var kid = openKid, today = viewDate || ymd(new Date()), e = entry(today, kid);
     if (!kidEditable(kid, today, e)) return nudgeStatus();
     var id = li.dataset.task;
+    // 火の ボタンの 素早い 2度押しで「できた」に ならないように、火が ついた すぐ あとは その行を 受けない（演出が 出て いる）
+    if (goId === id && Date.now() < goTo) return;
     if (ev.target.closest("button.go")) return startTask(id);
     if (li.classList.contains("count")) {
       var btn = ev.target.closest("button");
@@ -780,9 +848,23 @@
       changeTask(id, e.checks.indexOf(id) < 0, 0);
     }
   });
+  // いちばん 新しい 保存（すむまで。「みました」が 追いこさない ように）
+  var lastPost = Promise.resolve(), goId = null, goTo = 0;
+  // 子どもの チェックを 送る。だめなら 画面を 前の 記録に もどして 短く 知らせる（前は だまって もどって いた。2026-12-04）
+  function postKid(url, body, day, old) {
+    var kid = body.kid, p = window.BoardApi.post(url, body);
+    lastPost = p.catch(function () { /* 知らせは 下で */ });
+    p.then(load, function (e) {
+      kidFail(e);
+      state.days[day] = state.days[day] || {};
+      state.days[day][kid] = old;
+      render();
+      return load();
+    });
+  }
   // チェック（done）か かいすう（delta）を かえる。先に画面を かえてから サーバーに おくる
   function changeTask(id, done, delta) {
-    var kid = openKid, today = viewDate || ymd(new Date()), e = entry(today, kid);
+    var kid = openKid, today = viewDate || ymd(new Date()), e = entry(today, kid), old = JSON.parse(JSON.stringify(e));
     var before = progress(kid, e, today).done, url, body;
     // 日付は すぎた日の ときだけ おくる（きょうの ぶんは まえの 版の 置いた端末とも つながる）
     var date = viewDate ? { date: today } : {};
@@ -806,21 +888,23 @@
     var p = progress(kid, e, today);
     if (p.total && p.done >= p.total && before < p.total) confetti();
 
-    window.BoardApi.post(url, body).then(load, load);
+    postKid(url, body, today, old);
   }
 
   // 「いまから やる」: 演出を 見せて、その やることに 火の しるしを つける（ポイントは かわらない。きょうだけ）
   //   演出は 火の 上に 本人の セリフの 吹き出し（やることの 名前と「いまから やるよ！」）。2026-11-23 に「ことばを 出さない」から かえた:
   //   押せば 意味が わかり（ガイドを おえた 家も）、声に 出して 言う きっかけに なる。「いってから やってみよう」は ガイドで 言う
   function startTask(id) {
-    var kid = openKid, day = ymd(new Date()), e = entry(day, kid);
+    var kid = openKid, day = ymd(new Date()), e = entry(day, kid), old = JSON.parse(JSON.stringify(e));
+    goId = id;
+    goTo = Date.now() + 1200;
     var t = state.tasks.filter(function (x) { return x.id === id; })[0];
     e.starts = (e.starts || []).filter(function (x) { return x !== id; }).concat([id]);
     state.days[day] = state.days[day] || {};
     state.days[day][kid] = e;
     renderKidView();
     goBurst(t ? taskHtml(t, kid) : "");
-    window.BoardApi.post("/api/kid/start", { kid: kid, taskId: id }).then(load, load);
+    postKid("/api/kid/start", { kid: kid, taskId: id }, day, old);
   }
   function goBurst(name) {
     var box = $("kv-go");
@@ -1007,6 +1091,7 @@
     $("qk-error").textContent = "";
   });
   $("qk-close").addEventListener("click", function () { $("quick").hidden = true; });
+  var quickGate = gate(function (on) { $("qk-ok").disabled = on; });
   $("qk-ok").addEventListener("click", function () {
     var name = $("qk-name").value.trim();
     if (!name) {
@@ -1019,8 +1104,10 @@
     if (quickDate < ymd(new Date())) { $("qk-error").innerHTML = QW(quickEdit ? "qkPastEdit" : "qkPastAdd"); return; }
     var body = { name: name, kids: quickKids, date: quickDate, yen: parseInt($("qk-yen").value, 10) || 0 };
     if (quickEdit) body.id = quickEdit;
-    window.BoardApi.post("/api/board/task", quickEdit ? { edit: body } : { add: body }).then(function () {
+    quickGate.run(function () { return window.BoardApi.post("/api/board/task", quickEdit ? { edit: body } : { add: body }); }).then(function (r) {
+      if (r === false) return;
       $("quick").hidden = true;
+      hush();
       return load();
     }).catch(function (e) { $("qk-error").innerHTML = QW(quickEdit ? "qkFailEdit" : "qkFailAdd") + "（" + esc(e.message) + "）"; });
   });
@@ -1040,6 +1127,8 @@
   document.addEventListener("pointerdown", function () { lastTouch = Date.now(); }, true);
   document.addEventListener("input", function () { lastTouch = Date.now(); }, true);
   setInterval(function () {
+    // 押して 覚える ガイドの 間は 閉じない（途中で 子どもの 画面が 閉じると、ガイドの 手順が 勝手に 飛んだ。2026-12-04）
+    if (window.Guide && window.Guide.active && window.Guide.active()) return;
     var idle = Date.now() - lastTouch > IDLE_CLOSE_MS || !$("sleep").hidden;
     if (openKid && idle) closeKidView();
     if (gradKid && idle) closeGradView();
@@ -1081,10 +1170,18 @@
     W: function (key, vars) { if (openKid) L = levelOf(openKid); return W(key, vars); },
     level: function () { return openKid ? levelOf(openKid) : "lower"; },
     confetti: function () { confetti(); },
+    gate: gate,
+    hush: hush,
+    kidFail: kidFail,
   };
 
   load();
   setInterval(load, 30 * 1000);
+  // 文字の 形が あとから 読めた とき、入りきらなく なった 名前が あれば 大きさを 合わせなおす（2026-12-04）
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", function () {
+    var cut = Array.prototype.some.call(document.querySelectorAll("#kids .name"), function (n) { return n.scrollWidth > n.clientWidth; });
+    if (cut) { lastHtml = ""; render(); }
+  });
   // 日づけが かわったら かきなおす
   setInterval(render, 60 * 1000);
 })();

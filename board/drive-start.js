@@ -213,7 +213,6 @@
     msg(AW(has ? "driveKeeping" : "driveLoading"));
     window.Drive.client().useFile(f, {
       hasRecords: has,
-      dirty: a.dirty(),
       text: function () { return window.DataFile.text().then(function (x) { return x.text; }); },
       apply: function (data) { msg(AW("driveLoading")); return window.DataFile.apply(data, "", true); },
     }).then(function (r) {
@@ -303,5 +302,5 @@
   // 入口の「家の外から見るだけ」: この ブラウザに ボードの データを 作らずに、見るだけの 画面へ（印は 残さない。次に 開いても 入口が 出る）
   $("ds-view").addEventListener("click", function () { if (!busy) window.Drive.openView(); });
 
-  window.DriveStart = { wanted: wanted, open: open, close: close, pick: pickFrom, choose: choose };
+  window.DriveStart = { wanted: wanted, open: open, close: close, pick: pickFrom, choose: choose, busy: function () { return busy; } };
 })();
