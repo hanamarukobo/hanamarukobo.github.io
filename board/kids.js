@@ -31,6 +31,7 @@
       .then(function (s) {
         raw = s;
         state = window.Photo.state(s);
+        if (!window.BoardApi.local && window.Trouble) window.Trouble.clear("CONN-");   // 置いた 端末を 読めた
         render();
         // board.js（表示時間・低消費電力モード）にも設定を知らせる
         window.dispatchEvent(new CustomEvent("board:state", { detail: s }));
@@ -38,6 +39,8 @@
       .catch(function (e) {
         console.error(e);
         if (state) return;
+        // ブラウザ（QR）で つながらない ときも 困りごとの 記録に（アプリは connWhy が 書く。2026-12-12）
+        if (!window.BoardApi.local && !window.BoardApi.remote && !window.BoardApi.view && window.Trouble) window.Trouble.log("CONN-" + (e.status || 0), e.message);
         // QR で ひらいた ブラウザ（iPhone など）は、番号が かわったか 置いた端末の IP が かわった とき
         // つないだ スマホの アプリは「つなぎ直す」を 出す（番号が かわった・置いた 端末が 見つからない。11-18）
         $("kids").innerHTML = '<div class="offline">' + (window.BoardApi.remote
@@ -539,11 +542,12 @@
     clearTimeout(noteTimer);
     noteTimer = setTimeout(function () { el.hidden = true; }, 4000);
   }
-  function kidFail(e) { console.error(e); if (window.Trouble) window.Trouble.log("SAVE-1", e && e.message); if (openKid) L = levelOf(openKid); note(W("saveFailKid")); }
+  //   困りごとの 記録は api.js の post が 書く。ここは それ より 前・後の まちがい だけ（e.logged）
+  function kidFail(e) { console.error(e); if (window.Trouble && !(e && e.logged)) window.Trouble.log("SAVE-1", e && e.message); if (openKid) L = levelOf(openKid); note(W("saveFailKid")); }
   function adultFail(e) {
     console.error(e);
     var fail = window.Words.adult("saveFail");
-    if (window.Trouble) window.Trouble.log("SAVE-1", e && e.message);   // 困りごとの 記録（trouble.js）
+    if (window.Trouble && !(e && e.logged)) window.Trouble.log("SAVE-1", e && e.message);
     note(esc(window.BoardApi.connWhy(e) || (e && e.status === 507 && e.message.indexOf(fail) < 0 ? fail + "（" + e.message + "）" : fail)));
   }
 

@@ -1891,6 +1891,12 @@ body.lowpower .cn-spin { animation: cn-spin 0.8s linear infinite !important; }
 .settings .s-trouble li b { color: #c45a10; margin-right: 6px; }
 .settings .s-trouble li small { color: #8a5a3c; margin-right: 6px; }
 .settings .s-trouble .note { color: #8a5a3c; }
+/* 直った もの だけの とき（2026-12-12）: 緑の 一言と、うすい 行。困って いる 色に しない */
+.settings .s-trouble.fine { background: #e9f7ec; }
+.settings .s-trouble.fine h3, .settings .s-trouble .s-trouble-fine, .settings .s-trouble li em { color: #2f7a3b; }
+.settings .s-trouble .s-trouble-fine { margin: 0; font-size: 16px; font-weight: 700; }
+.settings .s-trouble li em { font-style: normal; font-weight: 700; white-space: nowrap; }
+.settings .s-trouble li.fixed b, .settings .s-trouble.fine h4, .settings .s-trouble.fine li small { color: #5f6f62; }
 .settings .s-trouble .s-trouble-draft { font-weight: 700; color: #c45a10; }
 .settings .s-trouble .s-trouble-send { display: inline-block; margin: 10px 12px 0 0; padding: 8px 18px; border-radius: 999px; background: #e0661a; color: #fff; font-weight: 700; text-decoration: none; }
 /* QR が 出ない わけ（settings.js の renderLanWhy。2026-12-11） */
@@ -1903,9 +1909,9 @@ body.lowpower .cn-spin { animation: cn-spin 0.8s linear infinite !important; }
 .settings .s-lan-check[hidden] { display: none; }
 .settings .s-lan-check h4 { margin: 0 0 4px; font-size: 16px; }
 .settings .s-lan-check ul { margin: 0; padding: 0; list-style: none; }
-.settings .s-lan-check li { display: flex; flex-wrap: wrap; gap: 0 10px; font-size: 16px; line-height: 1.6; }
-.settings .s-lan-check li b { width: 1.2em; text-align: center; }
-.settings .s-lan-check li span { color: var(--muted); }
+.settings .s-lan-check li { position: relative; padding-left: 28px; font-size: 16px; line-height: 1.6; }
+.settings .s-lan-check li b { position: absolute; left: 0; width: 20px; text-align: center; }
+.settings .s-lan-check li span { display: inline-block; margin-left: 10px; color: var(--muted); }
 .settings .s-lan-check li.ok b { color: #5fbf6a; }
 .settings .s-lan-check li.ng b, .settings .s-lan-check li.ng span { color: #ff9b52; }
 .settings .s-lan-check li.skip { opacity: .6; }
@@ -1913,8 +1919,9 @@ body.lowpower .cn-spin { animation: cn-spin 0.8s linear infinite !important; }
 .settings .s-lan-check-msg.ok { background: #e9f7ec; color: #2f7a3b; }
 .settings .s-lan-check-side { margin: 10px 0 2px; font-weight: 700; font-size: 16px; }
 .settings .s-lan-check ul.side { padding-left: 1.2em; list-style: disc; }
-.settings .s-lan-check ul.side li { display: list-item; font-size: 15px; color: var(--muted); }
+.settings .s-lan-check ul.side li { padding-left: 0; font-size: 15px; color: var(--muted); }
 .settings a.s-lan-report { display: inline-block; margin-top: 4px; padding: 6px 14px; border: 2px solid currentColor; border-radius: 999px; color: #c45a10; font-weight: 700; text-decoration: none; }
+body.night .settings a.s-lan-report { color: var(--orange); }   /* 夜の 暗い 地で 字が しずんで いた（2026-12-12） */
 .lk-note { font-size: 14px; color: var(--muted); margin: 8px 0 0; }
 .lk-note[hidden], .lk-forgot[hidden] { display: none; }
 .lk-forgot { margin-top: 6px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 14px; text-decoration: underline; padding: 4px 8px; }

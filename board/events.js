@@ -76,6 +76,7 @@
       json.key = key;
       calendar = json;
       calError = false;
+      if (window.Trouble) window.Trouble.clear("CAL-1");
       storageSet(CAL_KEY, json);
       renderEvents();
       // この端末の カレンダーは 端末の 中を 読むだけで 軽いので 5分ごと（Google との 同期は 端末が する）
@@ -84,6 +85,7 @@
       if (seq !== calSeq) return;
       done();
       console.error(e);
+      if (calError && window.Trouble) window.Trouble.set("CAL-1", String((e && e.message) || ""));   // 2回 続いた とき だけ（weather.js と 同じ）
       calError = true;
       renderEvents();
       calTimer = setTimeout(fetchCalendar, 5 * 60 * 1000);

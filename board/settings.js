@@ -264,6 +264,8 @@
     if (!info.nets) return "";
     if (info.running && (info.ips || []).length) return "";
     if (!info.running) return "lanWhyError";
+    // Wi-Fi に いても アドレスを もらえて いない とき（169.254.…。nets の auto）も「つながって いない」で 同じ 文に する
+    //   （使う 人から 見れば 同じ こと。2026-12-12 ユーザー）。こちらで 見分けるのは 問い合わせに 入る 回線の 種類（lanBase）で
     return info.nets.indexOf("mobile") >= 0 ? "lanWhyMobile" : "lanWhyNoNet";
   }
   // 問い合わせに そえる 短い ようす（家族の 記録・アドレスは 入れない。2台連携を 選んで いる とき だけ）
@@ -276,7 +278,7 @@
     var r = document.querySelector("input[name=s-usage]:checked");
     if (window.BoardApi.usage(B.settings) !== "board2" && !(r && r.value === "board2")) return "";
     var info = lanInfo(), nets = info.nets || [];
-    var kinds = ["home", "other", "mobile"].filter(function (k) { return nets.indexOf(k) >= 0; });
+    var kinds = ["home", "other", "auto", "mobile"].filter(function (k) { return nets.indexOf(k) >= 0; });
     return "2台: サーバー" + (info.running ? "○" : "×") + "・アドレス" + ((info.ips || []).length ? "○" : "×") +
       "・回線 " + (info.nets ? kinds.join("+") || "なし" : "?") + (info.error ? "・" + String(info.error).slice(0, 80) : "");
   }
@@ -389,7 +391,8 @@
     var rows = [
       ["lanCheckWifi", wifi, wifi ? "つながっています" : nets.indexOf("mobile") >= 0 ? "モバイルデータで動いています" : "つながっていません"],
       ["lanCheckReady", !!info.running, info.running ? "できています" : "できていません"],
-      ["lanCheckAddr", !!ip, ip ? "あります" : "ありません"],
+      // アドレスは そのまま 出す（家の 中だけの もの。2026-12-12 ユーザー）。Wi-Fi が ない ときの × は 1つだけに する（わけは 同じ）
+      ["lanCheckAddr", ip ? true : null, ip || "（Wi-Fi につながると出ます）"],
     ];
     var pre = wifi && info.running && ip;
     (pre ? selfPing(ip, info.port) : Promise.resolve(null)).then(function (self) {
@@ -401,14 +404,15 @@
       // まとめの 一言: Wi-Fi が ない → 直し方（事実だけ）／アプリの 中 → こちらの 非／全部 ○ → 家の Wi-Fi と スマホの 側
       //   上に QR が 出ない わけ（renderLanWhy）が 出て いる ときは、同じ 文と ボタンを くり返さない（○× だけ）
       var shown = !!lanWhy(info);
-      var msg = !wifi ? (nets.indexOf("mobile") >= 0 ? "lanWhyMobile" : "lanWhyNoNet") : self ? "lanCheckOkAll" : "lanCheckNgApp";
+      var msg = self ? "lanCheckOkAll" : "lanCheckNgApp";
       if (!shown) html += '<p class="s-lan-check-msg' + (msg === "lanCheckOkAll" ? " ok" : "") + '">' + esc(W.adult(msg)) + "</p>";
       if (self) html += '<p class="s-lan-check-side">' + esc(W.adult("lanCheckSideTitle")) + "</p><ul class=\"side\">" +
-        ["lanCheckSide1", "lanCheckSide2", "lanCheckSide3"].map(function (k) { return "<li>" + esc(W.adult(k)) + "</li>"; }).join("") + "</ul>";
+        ["lanCheckSide0", "lanCheckSide1", "lanCheckSide2", "lanCheckSide3"].map(function (k) { return "<li>" + esc(W.adult(k)) + "</li>"; }).join("") + "</ul>";
       var t = new Date();
       lanCheckText = "チェック " + rows.map(function (r) { return r[1] === null ? "－" : r[1] ? "○" : "×"; }).join("") + " " +
         t.getHours() + ":" + (t.getMinutes() < 10 ? "0" : "") + t.getMinutes();
-      if (wifi && !self && window.Trouble) window.Trouble.log(info.running && ip ? "LAN-4" : "LAN-3", W.adult("lanCheckNgApp"));
+      // ほかの × は 上の わけ（syncLanTrouble）が 記録して いる
+      if (pre && window.Trouble) { if (self) window.Trouble.clear("LAN-4"); else window.Trouble.log("LAN-4", W.adult("lanCheckNgApp")); }
       if (window.Contact) window.Contact.render();
       var url = window.Contact ? window.Contact.url() : "";
       // 上の わけの 箱の「不具合を知らせる」にも チェックの 結果を 入れ直す（同じ ようすでも 書き直させる）
@@ -774,15 +778,31 @@
     var T = window.Trouble, box = $("s-trouble"), tab = document.querySelector('#s-nav [data-page="contact"]');
     if (!T || !box) return;
     if (tab) tab.classList.toggle("hint", T.mark());
-    var AW = window.Words.adult, now = T.active(), past = T.recent().slice(0, 5);
+    // 直った もの（r）は 1日だけ「直りました」と 出す。続いて いる もの・直ったか わからない ものが なければ「問題ありません」と
+    //   言い切り、「知らせる」の 大きい ボタンは 出さない（2026-12-12 ユーザー。Wi-Fi を 戻しても エラーに 見えた）。フォームには 記録が 入る
+    var AW = window.Words.adult, now = T.active();
+    var going = now.map(function (x) { return x.c; });   // 上の「いま続いていること」に ある ものは くり返さない
+    var DAY = 24 * 60 * 60 * 1000;
+    var past = T.recent().filter(function (x) { return !x.r ? going.indexOf(x.c) < 0 && Date.now() - x.n < 7 * DAY : Date.now() - x.r < DAY; }).slice(0, 5);
+    // 「23:07 に直りました」。日が ちがえば 日付も。保存は「直った」だと できなかった 分も 入った ように 読めるので「保存できました」
+    function fixed(x) {
+      if (x.r <= x.n) return AW("troubleFixed");
+      var t = T.stamp(x.r), same = t.split(" ")[0] === T.stamp(x.n).split(" ")[0];
+      return AW(/^(SAVE|FULL)-/.test(x.c) ? "troubleSavedAt" : "troubleFixedAt").replace("{t}", same ? t.split(" ")[1] : t);
+    }
+    var fine = !now.length && past.every(function (x) { return x.r; });
     box.hidden = !now.length && !past.length;
+    box.classList.toggle("fine", fine);
     if (box.hidden) { box.innerHTML = ""; return; }
     var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
     var html = "<h3>" + esc(AW("troubleTitle")) + "</h3>";
     if (now.length) html += "<h4>" + esc(AW("troubleNow")) + "</h4><ul>" + now.map(function (x) {
       return "<li><b>" + esc(x.c) + "</b>" + esc(troubleName(x.c, x.m)) + "</li>"; }).join("") + "</ul>";
-    if (past.length) html += "<h4>" + esc(AW("troubleRecent")) + "</h4><ul>" + past.map(function (x) {
-      return "<li><small>" + esc(T.stamp(x.n)) + "</small><b>" + esc(x.c) + "</b>" + esc(troubleName(x.c, x.m)) + (x.k > 1 ? "（" + x.k + "回）" : "") + "</li>"; }).join("") + "</ul>";
+    if (fine) html += '<p class="s-trouble-fine">' + esc(AW("troubleFine")) + "</p>";
+    if (past.length) html += "<h4>" + esc(AW(fine ? "troublePast" : "troubleRecent")) + "</h4><ul>" + past.map(function (x) {
+      return "<li" + (x.r ? ' class="fixed"' : "") + "><small>" + esc(T.stamp(x.n)) + "</small><b>" + esc(x.c) + "</b>" + esc(troubleName(x.c, x.m)) + (x.k > 1 ? "（" + x.k + "回）" : "") +
+        (x.r ? " → <em>" + esc(fixed(x)) + "</em>" : "") + "</li>"; }).join("") + "</ul>";
+    if (fine) { box.innerHTML = html; return; }
     var url = window.Contact ? window.Contact.url() : "";
     html += url && Device.canOpenLink()
       ? '<a class="s-trouble-send" href="' + esc(url) + '"' + (window.Capacitor ? "" : ' target="_blank" rel="noopener"') + ">" + esc(AW("troubleSend")) + "</a>" +
@@ -794,6 +814,8 @@
   }
   if (window.Trouble) window.Trouble.on(function () {
     renderTrouble();
+    // ヘルプを 開いて 見て いる 間に 出た ものは、もう 見た ことに する（印が 残らない）
+    if (!$("settings").hidden && !$("s-page-contact").hidden) window.Trouble.seen();
     if (window.Contact) window.Contact.render();   // ヘルプの フォームの QR にも いまの 並びを
     if (window.Update) window.Update.render();     // 歯車の 印
   });
@@ -1001,7 +1023,7 @@
     }).catch(function (e) {
       var why = window.BoardApi.connWhy(e);
       setText("s-error", why ? "保存できませんでした。" + why : "保存できませんでした（" + (e.message || "サーバーにつながりません") + "）");
-      if (window.Trouble) window.Trouble.log("SAVE-1", "設定: " + (e.message || ""));   // 困りごとの 記録（trouble.js）
+      if (window.Trouble && !e.logged) window.Trouble.log("SAVE-1", "設定: " + (e.message || ""));   // 保存の 失敗は api.js の post が 書く
     });
   }
   // 保存した あと、子どもの 欄を 保存した データで 作りなおす（2026-12-04）。前は 開いた ときの まま で、足した 子は 続けて 保存すると

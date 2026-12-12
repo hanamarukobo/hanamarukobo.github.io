@@ -14,8 +14,6 @@
   }
   function toast(msg) {
     var t = $("toast");
-    // 保存の 失敗は 困りごとの 記録へ（親の 画面の trouble.js。2026-12-11）
-    try { if (String(msg).indexOf(window.Words.adult("saveFail")) === 0 && window.parent.Trouble) window.parent.Trouble.log("SAVE-1", "やること: " + msg); } catch (e) { /* 親が ない */ }
     t.textContent = msg;
     t.classList.add("show");
     setTimeout(function () { t.classList.remove("show"); }, 1600);

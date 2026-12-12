@@ -47,6 +47,8 @@
   function stateText(short) {
     var s = [];
     try { if (window.LanNotice && window.LanNotice.state) s.push(window.LanNotice.state()); } catch (e) { /* 出さない */ }
+    // 自動の 控えが 止まって いる わけ（full・held-other など。画面では「おうちの人」に 出て いる。2026-12-12）
+    try { var D = window.Drive; if (D && D.client().linked() && D.auto().status()) s.push("ドライブの控え: " + D.auto().status()); } catch (e) { /* 出さない */ }
     if (window.Trouble) s.push(short ? window.Trouble.summary() : window.Trouble.detail());
     return s.filter(Boolean).join(short ? "／" : "\n");
   }

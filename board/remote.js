@@ -93,6 +93,7 @@
       }
       location.reload();
     }).catch(function (e) {
+      if (window.Trouble) window.Trouble.log("CONN-" + (e.status || 0), "はじめてつなぐとき: " + e.message);   // 困りごとの 記録（trouble.js）
       $("cn-error").textContent = e.status === 401 ? "番号がちがいます" : e.status === 429 ? window.Words.adult("connWait")
         : "つなげませんでした（" + e.message + "）";
     });

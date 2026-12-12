@@ -302,7 +302,11 @@
         // アプリは 古い トークンを token(fresh) が 端末から 消すので、ここでは 忘れない
         if (r.status === 401 && !retried) { if (!auth) tok = null; return call(method, url, body, type, true, silent); }
         if (r.status === 401 && silent) { tok = null; throw fail("expired", 401); }
-        if (r.ok) return r;
+        if (r.ok) {
+          // ドライブと やりとり できたら、前の 失敗は 直った（空きが ない・読めない は 書けた とき だけ。trouble.js。2026-12-12）
+          if (typeof window !== "undefined" && window.Trouble) window.Trouble.clear("DRIVE-", /\/upload\//.test(url) ? null : /-(full|broken)$/);
+          return r;
+        }
         if (r.status === 401) throw fail("auth", 401);
         if (r.status === 403 || r.status === 429) {
           return r.json().catch(function () { return {}; }).then(function (j) {

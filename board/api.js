@@ -582,11 +582,16 @@
     var json = JSON.stringify(data);
     // 507: この端末の 場所が いっぱい（つないだ スマホにも 507 で 返る。呼んだ 側が 知らせる）
     if (!storeWithRoom(KEY, json)) {
-      if (window.Trouble) window.Trouble.log("FULL-1", adultText("saveFull", "記録を保存する場所がいっぱいです"));   // 困りごとの 記録（trouble.js）
+      if (troubleBox()) troubleBox().log("FULL-1", adultText("saveFull", "記録を保存する場所がいっぱいです"));   // 困りごとの 記録（trouble.js）
       throw httpError(507, adultText("saveFull", "記録を保存する場所がいっぱいです"));
     }
+    if (troubleBox()) troubleBox().clear("FULL-");
     saveFile(json);
     notifySaved();
+  }
+  // 困りごとの 記録（trouble.js）。設定に うめこんだ admin.html（iframe）では 親の 画面の もの
+  function troubleBox() {
+    try { return window.Trouble || (window.parent !== window && window.parent.Trouble) || null; } catch (e) { return null; }
   }
   // 保存したと 知らせる（Web 版の Google ドライブの 自動の 控え。drive.js の makeAuto）。
   //   設定に うめこんだ admin.html（iframe）は drive.js を 読まないので、親の 窓にも 知らせる
@@ -1770,5 +1775,23 @@
         return calls.reduce(function (p, c) { return p.then(function () { return api.post(c.path, c.body); }); }, Promise.resolve());
       });
     },
+  };
+
+  // 保存は すべて ここを 通る ので、できなかった とき・また できた ときの 記録を 1か所で（2026-12-12。前は 画面ごとで、かんたん設定・
+  //   今日だけの やること・コメントなどが もれて いた。できた あとも 直った ことに ならなかった）。
+  //   決まりで 断った もの（400・404・409 など）は 困りごとでは ない。e.logged は「ここで 見た」印（画面の 側で 二重に 書かない）
+  var rawPost = window.BoardApi.post;
+  window.BoardApi.post = function (path, body) {
+    return rawPost(path, body).then(function (r) {
+      var T = troubleBox();
+      if (T) { T.clear("SAVE-"); T.clear("FULL-"); }
+      return r;
+    }, function (e) {
+      var T = troubleBox(), s = (e && e.status) || 0;
+      var rule = VIEW || (s >= 400 && s < 500 && s !== 401 && s !== 429);
+      if (T && !rule && !(s === 507 && LOCAL && !REMOTE)) T.log(s === 507 ? "FULL-1" : "SAVE-1", (e && e.message) || "");
+      if (e && typeof e === "object") e.logged = true;
+      throw e;
+    });
   };
 })();

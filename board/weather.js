@@ -158,11 +158,14 @@
       Object.keys(wx.week || {}).forEach(function (d) { if (d < today) delete wx.week[d]; });
       storageSet(WX_KEY, wx);
       wxError = false;
+      if (window.Trouble) window.Trouble.clear("WX-1");
       renderWeather();
       wxTimer = setTimeout(fetchWeather, 30 * 60 * 1000);
     }).catch(function (e) {
       if (seq !== wxSeq) return;
       console.error(e);
+      // 2回 続けて（5分 あけて）読めない とき だけ 困りごとの 記録に（1回だけの 失敗で 記録を うめない。2026-12-12）
+      if (wxError && window.Trouble) window.Trouble.set("WX-1", String((e && e.message) || ""));
       wxError = true;
       renderWeather();
       wxTimer = setTimeout(fetchWeather, 5 * 60 * 1000);
