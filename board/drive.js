@@ -910,7 +910,10 @@
       var key = { cancel: "driveErrCancel", popup: "driveErrPopup", denied: "driveErrDenied", auth: "driveErrDenied", expired: "driveErrDenied", load: "driveErrLoad",
         nogms: "driveErrNoGms",
         offline: "driveErrOffline", full: "driveErrFull", busy: "driveErrBusy", broken: "driveErrBroken" }[e && e.code];
-      return key ? AW(key) : e && e.message && !e.code ? e.message : AW("driveErr");
+      var text = key ? AW(key) : e && e.message && !e.code ? e.message : AW("driveErr");
+      // 困りごとの 記録（trouble.js）。自分で Google の 画面を 閉じた ときは 記録しない
+      if (window.Trouble && !(e && e.code === "cancel")) window.Trouble.log("DRIVE-" + ((e && e.code) || "x"), text);
+      return text;
     },
     // 自動で 控える（settings.js が 保存の 知らせ board:saved で changed を 呼ぶ）
     //   アプリは 最後の 変更から 2分（続く ときは 10分で 1回）。家の 外から 見る 写しに なる

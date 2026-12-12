@@ -581,7 +581,10 @@
     }
     var json = JSON.stringify(data);
     // 507: この端末の 場所が いっぱい（つないだ スマホにも 507 で 返る。呼んだ 側が 知らせる）
-    if (!storeWithRoom(KEY, json)) throw httpError(507, adultText("saveFull", "記録を保存する場所がいっぱいです"));
+    if (!storeWithRoom(KEY, json)) {
+      if (window.Trouble) window.Trouble.log("FULL-1", adultText("saveFull", "記録を保存する場所がいっぱいです"));   // 困りごとの 記録（trouble.js）
+      throw httpError(507, adultText("saveFull", "記録を保存する場所がいっぱいです"));
+    }
     saveFile(json);
     notifySaved();
   }
@@ -1582,6 +1585,7 @@
       if (!REMOTE || !e) return null;
       var key = e.status === 401 ? "connPair" : e.status === 429 ? "connWait" : e.status === 503 ? "connMissing"
         : !e.status || e.status === 504 ? "connNoReply" : null;
+      if (key && window.Trouble) window.Trouble.log("CONN-" + (e.status || 0), window.Words ? window.Words.adult(key) : key);   // 困りごとの 記録（trouble.js）
       return key && window.Words ? window.Words.adult(key) : null;
     },
     // ブラウザから 置いた端末の 番号つきで ひらいて いるか（おうちの人）

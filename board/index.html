@@ -11,7 +11,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="はなまるボード">
 <link rel="apple-touch-icon" href="icon-512.png">
-<link rel="stylesheet" href="style.css?v=0.1.47">
+<link rel="stylesheet" href="style.css?v=0.1.48">
 <!-- 大きさを 合わせる まで ボードを 隠す（app.js の fit が はずす。動かなくても 5秒で 出す） -->
 <script>document.documentElement.classList.add("unfit"); setTimeout(function () { document.documentElement.classList.remove("unfit"); }, 5000);</script>
 <script>window.goatcounter = { path: function () { return /[?&]pair=/.test(location.search) ? null : location.pathname || "/"; } };</script>
@@ -433,8 +433,9 @@
             <p class="s-ip-changed" id="s-ip-changed" hidden>この端末のアドレスが変わりました。ブラウザで使っている人は、この QR コードをもう一度読み取ってください。</p>
             <div class="s-qr-row">
               <div class="s-qr" id="s-lan-qr"></div>
-              <div><p class="note">同じ <span class="nw">Wi-Fi</span> で読み取ると、ブラウザで設定や「みました」を開けます。ルーターによっては、この端末のアドレスが変わって開けなくなることがあります。そのときは、もう一度読み取ってください。できれば、ルーターの設定でこの端末のアドレスを固定してください。</p><p class="s-qr-url" id="s-lan-url"></p></div>
+              <div><p class="note">同じ <span class="nw">Wi-Fi</span> で読み取ると、ブラウザで設定や「みました」を開けます。ルーターによっては、この端末のアドレスが変わって開けなくなることがあります。そのときは、もう一度読み取ってください。できれば、ルーターの設定でこの端末のアドレスを固定してください。</p><p class="s-qr-url" id="s-lan-url"></p><div class="s-lan-why" id="s-lan-why" hidden></div></div>
             </div>
+            <button type="button" class="ghost small" id="s-lan-check-btn">つながりをチェック</button><div class="s-lan-check" id="s-lan-check" hidden></div>
           </div>
         </div>
         <div class="s-group" id="s-remote-group" hidden>
@@ -533,6 +534,8 @@
       </section>
 
       <section class="s-page" id="s-page-contact" hidden>
+        <!-- いまの 状態（困りごとの 記録 trouble.js。何も ない ときは 出さない。2026-12-11） -->
+        <div class="s-trouble" id="s-trouble" hidden></div>
         <!-- 押して 覚える ガイド（guide.js。2026-11-20）。置いた 端末は 子どもと いっしょに、つないだ スマホ・ブラウザは おうちの人の 部分 -->
         <div class="s-guide-row"><button type="button" class="ghost" id="s-guide">使い方をためす</button><span class="note">画面を押しながら、見方と使い方をたどります。</span></div>
         <!-- よくある質問。分類を タップすると 質問が、質問を タップすると 答えが ひらく -->
@@ -646,6 +649,10 @@
             <details><summary>置いてある端末が見つからない</summary>
               <p>同じ <span class="nw">Wi-Fi</span> か（ゲスト用の <span class="nw">Wi-Fi</span> ではつながりません）、置いてある端末でアプリが開いているかを確かめてください。ルーターの「端末どうしの通信を制限する」設定が有効だと見つかりません。</p>
               <p>前はつながっていたのにつながらなくなったときは、スマホの設定の「この端末」の「つなぎ直す」を押し、置いてある端末に出ている番号を入れ直してください（アプリを入れ直す必要はありません）。</p></details>
+            <details><summary>QR コードが出ない・読み取っても開けない</summary>
+              <p>QR コードが出ないときは、その場所にわけと直し方が出ます。多いのは、置いてある端末が <span class="nw">Wi-Fi</span> につながっていないときです。</p>
+              <p>置いてある端末の設定の「この端末」の「つながりをチェック」を押すと、置いてある端末の側に問題がないかを○×で確かめられます。</p>
+              <p>読み取っても開けないときは、iPhone が同じ <span class="nw">Wi-Fi</span> につながっているか（モバイルデータになっていないか）を確かめてください。ゲスト用の <span class="nw">Wi-Fi</span> や、ルーターの「端末どうしをつながない」設定（プライバシーセパレーターなど）ではつながりません。2.4GHz と 5GHz で名前が分かれているときは、同じ名前のほうにそろえてください。それでもだめなときは、設定の「ヘルプ」のいちばん上の「この状態のまま知らせる」からお知らせください。</p></details>
             <details><summary>iPhone から使いたい</summary>
               <p>置いてある端末の設定の「この端末」に出ている QR コードを、同じ <span class="nw">Wi-Fi</span> の iPhone で読み取ると、ブラウザで開けます。</p></details>
             <details><summary>「アプリの版が違います」と出た</summary>
@@ -1020,45 +1027,46 @@
   </div>
 </div>
 
-<script src="config.js?v=0.1.47"></script>
-<script src="version.js?v=0.1.47"></script>
-<script src="palette.js?v=0.1.47"></script>
-<script src="words.js?v=0.1.47"></script>
-<script src="jma-areas.js?v=0.1.47"></script>
-<script src="area-select.js?v=0.1.47"></script>
-<script src="rain.js?v=0.1.47"></script>
-<script src="ical.js?v=0.1.47"></script>
-<script src="calpick.js?v=0.1.47"></script>
-<script src="holidays.js?v=0.1.47"></script>
-<script src="api.js?v=0.1.47"></script>
-<script src="datafile.js?v=0.1.47"></script>
-<script src="device.js?v=0.1.47"></script>
-<script src="drive.js?v=0.1.47"></script>
+<script src="config.js?v=0.1.48"></script>
+<script src="version.js?v=0.1.48"></script>
+<script src="palette.js?v=0.1.48"></script>
+<script src="words.js?v=0.1.48"></script>
+<script src="jma-areas.js?v=0.1.48"></script>
+<script src="area-select.js?v=0.1.48"></script>
+<script src="rain.js?v=0.1.48"></script>
+<script src="ical.js?v=0.1.48"></script>
+<script src="calpick.js?v=0.1.48"></script>
+<script src="holidays.js?v=0.1.48"></script>
+<script src="trouble.js?v=0.1.48"></script>
+<script src="api.js?v=0.1.48"></script>
+<script src="datafile.js?v=0.1.48"></script>
+<script src="device.js?v=0.1.48"></script>
+<script src="drive.js?v=0.1.48"></script>
 <!-- ボード: board.js（土台）から app.js（起動）まで、この じゅんで 読む（わけは board.js の 先頭） -->
-<script src="photo.js?v=0.1.47"></script>
-<script src="board.js?v=0.1.47"></script>
-<script src="clock.js?v=0.1.47"></script>
-<script src="sleep.js?v=0.1.47"></script>
-<script src="settings.js?v=0.1.47"></script>
-<script src="swipe.js?v=0.1.47"></script>
-<script src="weather.js?v=0.1.47"></script>
-<script src="events.js?v=0.1.47"></script>
-<script src="app.js?v=0.1.47"></script>
-<script src="stairs.js?v=0.1.47"></script>
-<script src="kids.js?v=0.1.47"></script>
-<script src="wallet.js?v=0.1.47"></script>
-<script src="usage-cards.js?v=0.1.47"></script>
-<script src="setup.js?v=0.1.47"></script>
-<script src="drive-start.js?v=0.1.47"></script>
-<script src="tutorial.js?v=0.1.47"></script>
-<script src="guide.js?v=0.1.47"></script>
-<script src="qrcode.js?v=0.1.47"></script>
-<script src="contact.js?v=0.1.47"></script>
-<script src="pro.js?v=0.1.47"></script>
-<script src="remote.js?v=0.1.47"></script>
-<script src="update.js?v=0.1.47"></script>
-<script src="stats.js?v=0.1.47"></script>
+<script src="photo.js?v=0.1.48"></script>
+<script src="board.js?v=0.1.48"></script>
+<script src="clock.js?v=0.1.48"></script>
+<script src="sleep.js?v=0.1.48"></script>
+<script src="settings.js?v=0.1.48"></script>
+<script src="swipe.js?v=0.1.48"></script>
+<script src="weather.js?v=0.1.48"></script>
+<script src="events.js?v=0.1.48"></script>
+<script src="app.js?v=0.1.48"></script>
+<script src="stairs.js?v=0.1.48"></script>
+<script src="kids.js?v=0.1.48"></script>
+<script src="wallet.js?v=0.1.48"></script>
+<script src="usage-cards.js?v=0.1.48"></script>
+<script src="setup.js?v=0.1.48"></script>
+<script src="drive-start.js?v=0.1.48"></script>
+<script src="tutorial.js?v=0.1.48"></script>
+<script src="guide.js?v=0.1.48"></script>
+<script src="qrcode.js?v=0.1.48"></script>
+<script src="contact.js?v=0.1.48"></script>
+<script src="pro.js?v=0.1.48"></script>
+<script src="remote.js?v=0.1.48"></script>
+<script src="update.js?v=0.1.48"></script>
+<script src="stats.js?v=0.1.48"></script>
 <!-- 家の 外から 見る（見るだけ。いちばん 最後に 読んで、鍵・書く 操作を 断る） -->
-<script src="view.js?v=0.1.47"></script>
+<script src="view.js?v=0.1.48"></script>
 </body>
 </html>

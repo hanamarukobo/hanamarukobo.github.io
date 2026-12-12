@@ -539,10 +539,11 @@
     clearTimeout(noteTimer);
     noteTimer = setTimeout(function () { el.hidden = true; }, 4000);
   }
-  function kidFail(e) { console.error(e); if (openKid) L = levelOf(openKid); note(W("saveFailKid")); }
+  function kidFail(e) { console.error(e); if (window.Trouble) window.Trouble.log("SAVE-1", e && e.message); if (openKid) L = levelOf(openKid); note(W("saveFailKid")); }
   function adultFail(e) {
     console.error(e);
     var fail = window.Words.adult("saveFail");
+    if (window.Trouble) window.Trouble.log("SAVE-1", e && e.message);   // 困りごとの 記録（trouble.js）
     note(esc(window.BoardApi.connWhy(e) || (e && e.status === 507 && e.message.indexOf(fail) < 0 ? fail + "（" + e.message + "）" : fail)));
   }
 

@@ -235,7 +235,9 @@
     // 保存した 使い方か、設定を 開いて「この端末を置いて…」を 選んで いる あいだ（保存の 前から QR を 出す。11-18）
     if (window.BoardApi.usage(B.settings) === "board2" || (!$("settings").hidden && pickedUsage() === "board2")) {
       var c = lanCode(false);
-      if (lanStarted !== c) { window.EchoBoard.startLan(c); lanStarted = c; }
+      // 始めた つもりでも サーバーが 止まって いたら（アプリが 裏で 作り直された など）もう一度 始める（2026-12-11。
+      //   前は 覚えた 番号が 同じなら 呼ばず、QR が 出ないままに なり得た）
+      if (lanStarted !== c || !lanRunning()) { window.EchoBoard.startLan(c); lanStarted = c; }
     } else if (lanStarted) {
       window.EchoBoard.stopLan();
       lanStarted = "";
@@ -246,10 +248,37 @@
   //   つながらなく なり、ページも この端末から 来るので 自分では 直せない。かわったら 画面の 下に 小さく 出し、
   //   設定の「この端末」を 開いたら（QR を 見せたら）新しい アドレスを おぼえて けす。アプリで つないだ スマホは 名前で さがしなおす
   var IP_KEY = "lan:ip";
-  function lanIps() {
+  function lanInfo() {
     var info = {};
-    try { info = JSON.parse(window.EchoBoard.lanInfo()); } catch (e) { /* ふるい アプリ */ }
+    try { info = JSON.parse(window.EchoBoard.lanInfo()) || {}; } catch (e) { /* ふるい アプリ */ }
+    return info;
+  }
+  function lanRunning() { return !!lanInfo().running; }
+  function lanIps() {
+    var info = lanInfo();
     return info.running ? info.ips || [] : [];
+  }
+  // QR が 出ない わけ（2026-12-11。使って いる 人が「保存しても QR が 出ない」で 止まった。聞き返さなくて よいよう、
+  //   アプリが 自分で 調べて 画面に 出し、問い合わせの フォームにも そえる）。nets が ない ふるい アプリでは 出さない
+  function lanWhy(info) {
+    if (!info.nets) return "";
+    if (info.running && (info.ips || []).length) return "";
+    if (!info.running) return "lanWhyError";
+    return info.nets.indexOf("mobile") >= 0 ? "lanWhyMobile" : "lanWhyNoNet";
+  }
+  // 問い合わせに そえる 短い ようす（家族の 記録・アドレスは 入れない。2台連携を 選んで いる とき だけ）
+  function lanState() {
+    var base = lanBase();
+    return base && lanCheckText ? base + "・" + lanCheckText : base;   // つながりの チェックを した ときは その 結果も（runLanCheck）
+  }
+  function lanBase() {
+    if (!Device.canHost()) return "";
+    var r = document.querySelector("input[name=s-usage]:checked");
+    if (window.BoardApi.usage(B.settings) !== "board2" && !(r && r.value === "board2")) return "";
+    var info = lanInfo(), nets = info.nets || [];
+    var kinds = ["home", "other", "mobile"].filter(function (k) { return nets.indexOf(k) >= 0; });
+    return "2台: サーバー" + (info.running ? "○" : "×") + "・アドレス" + ((info.ips || []).length ? "○" : "×") +
+      "・回線 " + (info.nets ? kinds.join("+") || "なし" : "?") + (info.error ? "・" + String(info.error).slice(0, 80) : "");
   }
   function ipChanged() {
     if (!Device.canHost() || window.BoardApi.usage(B.settings) !== "board2") return false;
@@ -265,7 +294,7 @@
     if (ips.length && ipChanged()) storageSet(IP_KEY, ips[0]);
     checkIp();
   }
-  window.LanNotice = { changed: ipChanged };
+  window.LanNotice = { changed: ipChanged, state: lanState };
   function renderLanGroup() {
     var r = document.querySelector("input[name=s-usage]:checked");
     var show = Device.canHost() && !!r && r.value === "board2";
@@ -274,22 +303,125 @@
     // ほかの 置いた端末に つなぐ ボタン（「置いてある端末につなぐ」を えらんだ とき）
     $("s-join-group").hidden = !(r && r.value === "join" && Device.canJoin());
     if (window.BoardApi.remote) $("s-remote-name").textContent = "「" + window.BoardApi.remoteName() + "」につないでいます。設定や「みました」は、その端末のデータを変えます。";
-    if (!show) return;
+    clearTimeout(lanPoll);
+    if (!show) {
+      if (B.settings && window.BoardApi.usage(B.settings) !== "board2") syncLanTrouble("");   // 置いて つかうのを やめたら 消す
+      return;
+    }
     // 選んだ ときから サーバーを 動かして QR を 出す（前は 保存を 押すまで 出ず、とまどった。11-18 ユーザー）。
     //   保存しないで 閉じたら closeSettings の updateLan で 止まる
     updateLan();
-    var code = lanCode(false), info = {};
-    try { info = JSON.parse(window.EchoBoard.lanInfo()); } catch (e) { /* ふるい アプリ */ }
+    var code = lanCode(false), info = lanInfo();
     $("s-lan-code").textContent = code;
     $("s-ip-changed").hidden = !ipChanged();
-    $("s-lan-status").textContent = info.running
+    $("s-lan-status").textContent = info.running && !(info.nets && !(info.ips || []).length)
       ? "スマホから見つけられる状態です（" + (info.name || "はなまるボード") + "）。"
-      : "保存すると、スマホから見つけられるようになります。";
+      : info.nets ? "まだスマホから見つけられません。" : "保存すると、スマホから見つけられるようになります。";   // 新しい アプリは 選んだ ときに 始めるので「保存すると」は うそに なる
     var ip = (info.ips || [])[0];
     var url = info.running && ip ? "http://" + ip + ":" + info.port + "/?pair=" + code + "#settings" : "";
-    $("s-lan-url").textContent = url || "（保存すると、ここに QR コードが出ます）";
-    $("s-lan-qr").innerHTML = url && window.makeQr ? window.makeQr(url) : "";
+    var why = lanWhy(info);
+    $("s-lan-url").textContent = url || (why ? "" : "（保存すると、ここに QR コードが出ます）");
+    // 同じ URL なら QR を 書き直さない（3秒ごとの 見直しで ちらつかない）。中身が 空の ときは 書き直す（初めて 開いた とき）
+    if (url !== lanQrUrl || !$("s-lan-qr").firstChild) $("s-lan-qr").innerHTML = url && window.makeQr ? window.makeQr(url) : "";
+    lanQrUrl = url;
+    renderLanWhy(why, info);
+    // Wi-Fi を つないだ・切れた などを 3秒ごとに 見直す（設定を 開いて いる 間だけ。開く とちゅうで 呼ばれる ことも
+    //   あるので、時間が きた ときに 開いて いるかを 見る）
+    lanPoll = setTimeout(function () { if (!$("settings").hidden) renderLanGroup(); }, 3000);
   }
+  var lanPoll = 0, lanWhyShown = "", lanQrUrl = "";
+  // QR が 出ない わけを 困りごとの 記録に（続いて いる 間だけ。直ったら 消す）
+  var LAN_CODES = { lanWhyNoNet: "LAN-1", lanWhyMobile: "LAN-2", lanWhyError: "LAN-3" };
+  function syncLanTrouble(why, info) {
+    if (!window.Trouble) return;
+    Object.keys(LAN_CODES).forEach(function (k) {
+      if (k === why) window.Trouble.set(LAN_CODES[k], k === "lanWhyError" && info && info.error ? String(info.error) : window.Words.adult(k));
+      else window.Trouble.clear(LAN_CODES[k]);
+    });
+  }
+  // 設定を 閉じて いても、置いた 端末（2台連携）は 1分ごとに 見る（歯車の 印の ため）
+  setInterval(function () {
+    if (!Device.canHost() || !B.settings) return;
+    syncLanTrouble(window.BoardApi.usage(B.settings) === "board2" ? lanWhy(lanInfo()) : "", lanInfo());
+  }, 60000);
+  function renderLanWhy(why, info) {
+    var box = $("s-lan-why"), W = window.Words;
+    syncLanTrouble(why, info);
+    box.hidden = !why;
+    var key = why + "|" + lanBase();
+    if (key === lanWhyShown) return;   // 同じ なら 書き直さない（3秒ごとの 見直しで ちらつかない）
+    // ようすが 変わったら、前の チェックの 結果は 古いので 閉じる（Wi-Fi を 戻した あとに × が 残らない ように）
+    if (lanWhyShown && lanCheckText) { $("s-lan-check").hidden = true; lanCheckText = ""; }
+    lanWhyShown = key;
+    if (window.Contact) window.Contact.render();   // ヘルプの フォームにも いまの ようすを
+    if (!why) { box.innerHTML = ""; return; }
+    var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+    var url = window.Contact ? window.Contact.url() : "";
+    var html = '<p class="s-lan-why-msg">' + esc(W.adult(why)) + (why === "lanWhyError" && info.error ? '<br><small>' + esc(String(info.error).slice(0, 80)) + "</small>" : "") + "</p>" +
+      '<p class="note">' + esc(W.adult("lanWhyReport")) + "</p>";
+    html += url && Device.canOpenLink()
+      ? '<a class="ghost small s-lan-report" href="' + esc(url) + '"' + (window.Capacitor ? "" : ' target="_blank" rel="noopener"') + ">" + esc(W.adult("lanWhyReportBtn")) + "</a>"
+      : '<p class="note">' + esc(W.adult("lanWhyReportHelp")) + "</p>";
+    html += '<p class="note">' + esc(W.adult("troubleDraft")) + "</p>";
+    box.innerHTML = html;
+  }
+  // つながりの チェック（2026-12-12 ユーザー）。「アプリが 悪いのか、家の 環境なのか」を 利用者が 見て わかるように、
+  //   この 端末で 調べられる 4つに ○×を 付け、その 先（家の Wi-Fi・スマホ）は 確かめる ことを 並べる。
+  //   4つめは 自分の 家の中の アドレスの /ping を 開いて みる（サーバーが その 道で 返事を するか）。
+  //   結果は 問い合わせの「エラーの状態」にも 入る（lanState）。アプリの 側の × は 困りごとの 記録（LAN-4）にも
+  var lanCheckText = "";
+  function selfPing(ip, port) {
+    return new Promise(function (res) {
+      var done = false, t = setTimeout(function () { done = true; res(false); }, 4000);
+      fetch("http://" + ip + ":" + port + "/ping", { mode: "no-cors", cache: "no-store" }).then(
+        function () { if (!done) { done = true; clearTimeout(t); res(true); } },
+        function () { if (!done) { done = true; clearTimeout(t); res(false); } });
+    });
+  }
+  function runLanCheck() {
+    var box = $("s-lan-check"), W = window.Words, btn = $("s-lan-check-btn");
+    var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+    box.hidden = false;
+    box.innerHTML = '<p class="note">' + esc(W.adult("lanCheckRunning")) + "</p>";
+    btn.disabled = true;
+    var info = lanInfo(), nets = info.nets || [], ip = (info.ips || [])[0];
+    var wifi = nets.indexOf("home") >= 0 || nets.indexOf("other") >= 0;
+    var rows = [
+      ["lanCheckWifi", wifi, wifi ? "つながっています" : nets.indexOf("mobile") >= 0 ? "モバイルデータで動いています" : "つながっていません"],
+      ["lanCheckReady", !!info.running, info.running ? "できています" : "できていません"],
+      ["lanCheckAddr", !!ip, ip ? "あります" : "ありません"],
+    ];
+    var pre = wifi && info.running && ip;
+    (pre ? selfPing(ip, info.port) : Promise.resolve(null)).then(function (self) {
+      rows.push(["lanCheckSelf", self, self === null ? "（上に × があるので調べていません）" : self ? "開けました" : "開けませんでした"]);
+      var html = "<h4>" + esc(W.adult("lanCheckTitle")) + "</h4><ul>" + rows.map(function (r) {
+        var mark = r[1] === null ? "－" : r[1] ? "○" : "×";
+        return '<li class="' + (r[1] === null ? "skip" : r[1] ? "ok" : "ng") + '"><b>' + mark + "</b>" + esc(W.adult(r[0])) + "<span>" + esc(r[2]) + "</span></li>";
+      }).join("") + "</ul>";
+      // まとめの 一言: Wi-Fi が ない → 直し方（事実だけ）／アプリの 中 → こちらの 非／全部 ○ → 家の Wi-Fi と スマホの 側
+      //   上に QR が 出ない わけ（renderLanWhy）が 出て いる ときは、同じ 文と ボタンを くり返さない（○× だけ）
+      var shown = !!lanWhy(info);
+      var msg = !wifi ? (nets.indexOf("mobile") >= 0 ? "lanWhyMobile" : "lanWhyNoNet") : self ? "lanCheckOkAll" : "lanCheckNgApp";
+      if (!shown) html += '<p class="s-lan-check-msg' + (msg === "lanCheckOkAll" ? " ok" : "") + '">' + esc(W.adult(msg)) + "</p>";
+      if (self) html += '<p class="s-lan-check-side">' + esc(W.adult("lanCheckSideTitle")) + "</p><ul class=\"side\">" +
+        ["lanCheckSide1", "lanCheckSide2", "lanCheckSide3"].map(function (k) { return "<li>" + esc(W.adult(k)) + "</li>"; }).join("") + "</ul>";
+      var t = new Date();
+      lanCheckText = "チェック " + rows.map(function (r) { return r[1] === null ? "－" : r[1] ? "○" : "×"; }).join("") + " " +
+        t.getHours() + ":" + (t.getMinutes() < 10 ? "0" : "") + t.getMinutes();
+      if (wifi && !self && window.Trouble) window.Trouble.log(info.running && ip ? "LAN-4" : "LAN-3", W.adult("lanCheckNgApp"));
+      if (window.Contact) window.Contact.render();
+      var url = window.Contact ? window.Contact.url() : "";
+      // 上の わけの 箱の「不具合を知らせる」にも チェックの 結果を 入れ直す（同じ ようすでも 書き直させる）
+      if (shown) { lanWhyShown = ""; renderLanWhy(lanWhy(info), info); }
+      html += shown ? "" : url && Device.canOpenLink()
+        ? '<a class="ghost small s-lan-report" href="' + esc(url) + '"' + (window.Capacitor ? "" : ' target="_blank" rel="noopener"') + ">" + esc(W.adult("troubleSend")) + "</a>" +
+          '<p class="note">' + esc(W.adult("troubleDraft")) + "</p>"
+        : '<p class="note">' + esc(W.adult("lanWhyReportHelp")) + "</p>";
+      box.innerHTML = html;
+      btn.disabled = false;
+    });
+  }
+  $("s-lan-check-btn").addEventListener("click", runLanCheck);
   $("s-lan-new").addEventListener("click", function () {
     if (!confirm("つなぐための番号を変えますか？（つないでいるスマホは、新しい番号でつなぎ直しが必要です）")) return;
     var c = lanCode(true);
@@ -527,6 +659,8 @@
     $("settings").querySelector(".s-pages").scrollTop = 0;
     // 「この端末」で QR を 見せたら、かわった アドレスを おぼえて 下の 札を けす（QR の 上の 知らせは この 画面の あいだ のこす）
     if (page === "system") ackIp();
+    // ヘルプを 開いたら「いまの状態」を 出し、まだ 見て いない 印を 消す（trouble.js。2026-12-11）
+    if (page === "contact") { renderTrouble(); if (window.Trouble) window.Trouble.seen(); }
     // Google の 窓口（gsi）は「おうちの人」を ひらいた ときに 読んで おく（押してから 読むと、iPhone の Safari が Google の 画面を 止める ことが ある）
     if (page === "parent" && driveOn()) window.Drive.client().prepare();
     // 保存は 子ども・おうちの人・ボードの表示・この端末 の ときだけ（やること・がんばりチェックは 中に 保存が ある）
@@ -626,6 +760,43 @@
     var lock = B.settings.parentLock || {}, b = document.querySelector('#s-nav [data-page="parent"]');
     if (b) b.classList.toggle("hint", !lock.type || lock.type === "none" || driveHint());
   }
+  // ---- 困りごとの「いまの状態」（設定の「ヘルプ」の いちばん 上。trouble.js。2026-12-11 ユーザーと 決めた 案 B）----
+  //   続いて いる ことと 最近の エラーを 番号と 短い 文で 出し、「この状態のまま知らせる」で フォームに 入れて 開く。
+  //   何も なければ 出さない。ヘルプの タブには 印（見て いない 記録・続いて いる 困りごと）
+  function troubleName(code, text) {
+    var AW = window.Words.adult, names = AW("troubleNames") || {};
+    if (names[code]) return names[code];
+    if (/^DRIVE-/.test(code)) return AW("troubleDrive") + (text ? "（" + text + "）" : "");
+    if (/^CONN-/.test(code)) return AW("troubleConn");
+    return text || code;
+  }
+  function renderTrouble() {
+    var T = window.Trouble, box = $("s-trouble"), tab = document.querySelector('#s-nav [data-page="contact"]');
+    if (!T || !box) return;
+    if (tab) tab.classList.toggle("hint", T.mark());
+    var AW = window.Words.adult, now = T.active(), past = T.recent().slice(0, 5);
+    box.hidden = !now.length && !past.length;
+    if (box.hidden) { box.innerHTML = ""; return; }
+    var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+    var html = "<h3>" + esc(AW("troubleTitle")) + "</h3>";
+    if (now.length) html += "<h4>" + esc(AW("troubleNow")) + "</h4><ul>" + now.map(function (x) {
+      return "<li><b>" + esc(x.c) + "</b>" + esc(troubleName(x.c, x.m)) + "</li>"; }).join("") + "</ul>";
+    if (past.length) html += "<h4>" + esc(AW("troubleRecent")) + "</h4><ul>" + past.map(function (x) {
+      return "<li><small>" + esc(T.stamp(x.n)) + "</small><b>" + esc(x.c) + "</b>" + esc(troubleName(x.c, x.m)) + (x.k > 1 ? "（" + x.k + "回）" : "") + "</li>"; }).join("") + "</ul>";
+    var url = window.Contact ? window.Contact.url() : "";
+    html += url && Device.canOpenLink()
+      ? '<a class="s-trouble-send" href="' + esc(url) + '"' + (window.Capacitor ? "" : ' target="_blank" rel="noopener"') + ">" + esc(AW("troubleSend")) + "</a>" +
+        '<span class="note">' + esc(AW("troubleSendNote")) + "</span>"
+      : '<p class="note">' + esc(AW("troubleSendQr")) + " " + esc(AW("troubleSendNote")) + "</p>";
+    html += '<p class="note s-trouble-draft">' + esc(AW("troubleDraft")) + "</p>";
+    html += '<p class="note">' + esc(AW("troublePrivacy")) + "</p>";
+    box.innerHTML = html;
+  }
+  if (window.Trouble) window.Trouble.on(function () {
+    renderTrouble();
+    if (window.Contact) window.Contact.render();   // ヘルプの フォームの QR にも いまの 並びを
+    if (window.Update) window.Update.render();     // 歯車の 印
+  });
   // 横で タブが 1行に 入らない ときは 字を 小さく（端末の 字の 形で 幅が かわる。iPlay などは 字の 幅が 広い）。
   // 2だんかいまで 小さく して、それでも 入らなければ 2行に。縦は もとから 2行
   function fitTabs() {
@@ -830,6 +1001,7 @@
     }).catch(function (e) {
       var why = window.BoardApi.connWhy(e);
       setText("s-error", why ? "保存できませんでした。" + why : "保存できませんでした（" + (e.message || "サーバーにつながりません") + "）");
+      if (window.Trouble) window.Trouble.log("SAVE-1", "設定: " + (e.message || ""));   // 困りごとの 記録（trouble.js）
     });
   }
   // 保存した あと、子どもの 欄を 保存した データで 作りなおす（2026-12-04）。前は 開いた ときの まま で、足した 子は 続けて 保存すると
@@ -1184,7 +1356,9 @@
     $("gear-btn").addEventListener("click", function () {
       if ($("settings").hidden && $("lock").hidden) window.ParentLock.ask(function () {
         // アドレスが かわった ときは「この端末」（QR）を 開く
-        var next = ipChanged() ? function () { openSettings(); showTab("system"); } : openSettings;
+        //   困りごとが ある ときは「ヘルプ」（いちばん 上に いまの 状態。trouble.js。2026-12-11）
+        var next = ipChanged() ? function () { openSettings(); showTab("system"); }
+          : window.Trouble && window.Trouble.mark() ? function () { openSettings(); showTab("contact"); } : openSettings;
         if (!(window.Update && window.Update.popup(next))) next();
       });
     });

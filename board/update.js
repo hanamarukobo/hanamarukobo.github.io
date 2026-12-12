@@ -89,11 +89,13 @@
     // 押して ほしい ときは オレンジと 赤い 点。夜に 入れ替える のを 待つ ときは 点だけ
     // アドレスが かわった（置いた端末。settings.js の LanNotice）も 同じ 札で 知らせる。両方 ある ときは「更新」
     var addr = !!(window.LanNotice && window.LanNotice.changed()), vd = verDiff(), upd = (hasNew() && !waiting()) || board || !!vd;
+    // 困りごと（trouble.js。2026-12-11）も 同じ 札で。いちばん 弱い（更新・アドレスが あれば そちらの 字）
+    var tr = !!(window.Trouble && window.Trouble.mark());
     if (gear) {
-      gear.classList.toggle("has-update", upd || addr);
-      gear.classList.toggle("update-set", waiting() && !board && !addr);
+      gear.classList.toggle("has-update", upd || addr || tr);
+      gear.classList.toggle("update-set", waiting() && !board && !addr && !tr);
       var tag = gear.querySelector(".gear-tag");
-      if (tag) tag.textContent = !upd && addr ? A("gearAddress") : A("gearUpdate");
+      if (tag) tag.textContent = upd ? A("gearUpdate") : addr ? A("gearAddress") : tr ? A("gearTrouble") : A("gearUpdate");
     }
     if (!bar) return;
     var lines = [], btn = false;

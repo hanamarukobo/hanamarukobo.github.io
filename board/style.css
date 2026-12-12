@@ -1881,6 +1881,40 @@ body.lowpower .cn-spin { animation: cn-spin 0.8s linear infinite !important; }
 .lock-chip { left: auto; right: 8px; background: rgba(120, 110, 140, 0.8); }
 .settings .s-ip-changed { margin: 4px 0 8px; padding: 6px 12px; border-radius: 10px; background: #fff1e6; color: #c45a10; font-weight: 700; font-size: 15px; }
 .settings .s-ip-changed[hidden] { display: none; }
+/* ヘルプの いちばん 上の「いまの状態」（settings.js の renderTrouble。2026-12-11） */
+.settings .s-trouble[hidden] { display: none; }
+.settings .s-trouble { margin: 0 0 16px; padding: 12px 16px; border-radius: 12px; background: #fff1e6; color: #4a3128; }
+.settings .s-trouble h3 { margin: 0 0 6px; color: #c45a10; }
+.settings .s-trouble h4 { margin: 8px 0 2px; font-size: 15px; color: #8a5a3c; }
+.settings .s-trouble ul { margin: 0; padding-left: 1.2em; }
+.settings .s-trouble li { font-size: 16px; line-height: 1.5; }
+.settings .s-trouble li b { color: #c45a10; margin-right: 6px; }
+.settings .s-trouble li small { color: #8a5a3c; margin-right: 6px; }
+.settings .s-trouble .note { color: #8a5a3c; }
+.settings .s-trouble .s-trouble-draft { font-weight: 700; color: #c45a10; }
+.settings .s-trouble .s-trouble-send { display: inline-block; margin: 10px 12px 0 0; padding: 8px 18px; border-radius: 999px; background: #e0661a; color: #fff; font-weight: 700; text-decoration: none; }
+/* QR が 出ない わけ（settings.js の renderLanWhy。2026-12-11） */
+.settings .s-lan-why[hidden] { display: none; }
+.settings .s-lan-why-msg { margin: 6px 0 4px; padding: 8px 12px; border-radius: 10px; background: #fff1e6; color: #c45a10; font-weight: 700; font-size: 16px; }
+.settings .s-lan-why-msg small { font-weight: 400; font-size: 13px; color: var(--muted); word-break: break-all; }
+/* つながりの チェック（settings.js の runLanCheck。2026-12-12）。○ は 緑、× は だいだい、調べて いない ものは うすく */
+.settings #s-lan-check-btn { margin-top: 8px; }
+.settings .s-lan-check { margin-top: 8px; padding: 10px 14px; border-radius: 10px; background: rgba(255, 255, 255, .06); }
+.settings .s-lan-check[hidden] { display: none; }
+.settings .s-lan-check h4 { margin: 0 0 4px; font-size: 16px; }
+.settings .s-lan-check ul { margin: 0; padding: 0; list-style: none; }
+.settings .s-lan-check li { display: flex; flex-wrap: wrap; gap: 0 10px; font-size: 16px; line-height: 1.6; }
+.settings .s-lan-check li b { width: 1.2em; text-align: center; }
+.settings .s-lan-check li span { color: var(--muted); }
+.settings .s-lan-check li.ok b { color: #5fbf6a; }
+.settings .s-lan-check li.ng b, .settings .s-lan-check li.ng span { color: #ff9b52; }
+.settings .s-lan-check li.skip { opacity: .6; }
+.settings .s-lan-check-msg { margin: 8px 0 4px; padding: 8px 12px; border-radius: 10px; background: #fff1e6; color: #c45a10; font-weight: 700; font-size: 16px; }
+.settings .s-lan-check-msg.ok { background: #e9f7ec; color: #2f7a3b; }
+.settings .s-lan-check-side { margin: 10px 0 2px; font-weight: 700; font-size: 16px; }
+.settings .s-lan-check ul.side { padding-left: 1.2em; list-style: disc; }
+.settings .s-lan-check ul.side li { display: list-item; font-size: 15px; color: var(--muted); }
+.settings a.s-lan-report { display: inline-block; margin-top: 4px; padding: 6px 14px; border: 2px solid currentColor; border-radius: 999px; color: #c45a10; font-weight: 700; text-decoration: none; }
 .lk-note { font-size: 14px; color: var(--muted); margin: 8px 0 0; }
 .lk-note[hidden], .lk-forgot[hidden] { display: none; }
 .lk-forgot { margin-top: 6px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 14px; text-decoration: underline; padding: 4px 8px; }
